@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '../../../core/theme/entangl_colors.dart';
@@ -18,59 +20,80 @@ class PhotoScrap extends StatefulWidget {
 }
 
 class _PhotoScrapState extends State<PhotoScrap> {
+  static final _decodedRatios = <String, double>{};
+  static final _pendingRatios = <String, Future<double?>>{};
+
   late double _aspect;
-  ImageStream? _stream;
-  ImageStreamListener? _listener;
 
   @override
   void initState() {
     super.initState();
-    _aspect = widget.content.aspectRatio;
-    if (!widget.content.hasStoredSize) _listenForPixels();
+    _readAspect();
   }
 
   @override
   void didUpdateWidget(covariant PhotoScrap oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.content.url != widget.content.url) {
-      _detach();
-      _aspect = widget.content.aspectRatio;
-      if (!widget.content.hasStoredSize) _listenForPixels();
+    final previous = oldWidget.content;
+    final current = widget.content;
+    if (previous.url != current.url ||
+        previous.hasStoredSize != current.hasStoredSize ||
+        previous.aspectRatio != current.aspectRatio) {
+      _readAspect();
     }
   }
 
-  @override
-  void dispose() {
-    _detach();
-    super.dispose();
+  void _readAspect() {
+    final content = widget.content;
+    final url = content.url;
+    final cached = content.hasStoredSize ? null : _decodedRatios[url];
+    final pending = !content.hasStoredSize && cached == null
+        ? _pendingRatios[url] ?? _decodeRatio(url)
+        : null;
+    // Resolving an image already in Flutter's cache can decode synchronously.
+    final decoded = content.hasStoredSize ? null : _decodedRatios[url];
+    _aspect = decoded ?? content.aspectRatio;
+
+    if (pending == null || decoded != null) return;
+    final card = WeakReference(this);
+    unawaited(pending.then((ratio) => card.target?._applyRatio(url, ratio)));
   }
 
-  void _listenForPixels() {
-    final stream = CachedNetworkImageProvider(widget.content.url)
-        .resolve(const ImageConfiguration());
+  void _applyRatio(String url, double? ratio) {
+    if (!mounted ||
+        widget.content.url != url ||
+        widget.content.hasStoredSize ||
+        ratio == null ||
+        ratio == _aspect) {
+      return;
+    }
+    setState(() => _aspect = ratio);
+  }
+
+  static Future<double?> _decodeRatio(String url) {
+    final result = Completer<double?>();
+    _pendingRatios[url] = result.future;
+    final stream =
+        CachedNetworkImageProvider(url).resolve(const ImageConfiguration());
     late final ImageStreamListener listener;
-    listener = ImageStreamListener((info, _) {
-      _detach();
-      final w = info.image.width;
-      final h = info.image.height;
-      if (!mounted || w <= 0 || h <= 0) return;
-      final next = w / h;
-      if ((next - _aspect).abs() < 0.001) return;
-      setState(() => _aspect = next);
-    }, onError: (_, __) => _detach());
-    _stream = stream;
-    _listener = listener;
-    stream.addListener(listener);
-  }
 
-  void _detach() {
-    final stream = _stream;
-    final listener = _listener;
-    if (stream != null && listener != null) {
+    void finish(double? ratio) {
       stream.removeListener(listener);
+      if (ratio != null) _decodedRatios[url] = ratio;
+      _pendingRatios.remove(url);
+      result.complete(ratio);
     }
-    _stream = null;
-    _listener = null;
+
+    // The session owns this listener until the first frame or an error.
+    listener = ImageStreamListener((info, _) {
+      final image = info.image;
+      final width = image.width;
+      final height = image.height;
+      info.dispose();
+      finish(width > 0 && height > 0 ? width / height : null);
+    }, onError: (_, __) => finish(null));
+    stream.addListener(listener);
+    return result.future;
   }
 
   @override
