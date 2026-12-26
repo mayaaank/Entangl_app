@@ -26,6 +26,39 @@ class PostCard extends ConsumerStatefulWidget {
 
 class _PostCardState extends ConsumerState<PostCard> {
   bool _deleting = false;
+  late int _commentCount;
+
+  @override
+  void initState() {
+    super.initState();
+    _commentCount = widget.post.commentCount;
+  }
+
+  @override
+  void didUpdateWidget(covariant PostCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.post.id != widget.post.id) {
+      _commentCount = widget.post.commentCount;
+    }
+  }
+
+  void _openComments({bool showPhoto = false}) {
+    final post = widget.post;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => CommentsSheet(
+        post: post,
+        showPhoto: showPhoto,
+        onCommentAdded: () {
+          if (mounted && widget.post.id == post.id) {
+            setState(() => _commentCount++);
+          }
+        },
+      ),
+    );
+  }
 
   void _animateLike() {
     HapticFeedback.lightImpact();
@@ -140,9 +173,12 @@ class _PostCardState extends ConsumerState<PostCard> {
           ),
           const SizedBox(height: 12),
           switch (post.content) {
-            PhotoContent photo => ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: PhotoScrap(content: photo),
+            PhotoContent photo => GestureDetector(
+                onTap: () => _openComments(showPhoto: true),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: PhotoScrap(content: photo),
+                ),
               ),
             CollageContent collage => ClipRRect(
                 borderRadius: BorderRadius.circular(12),
@@ -167,7 +203,13 @@ class _PostCardState extends ConsumerState<PostCard> {
                 onTap: _animateLike,
               ),
               const SizedBox(width: 8),
-              _CommentAction(post: post),
+              _Action(
+                icon: Icons.chat_bubble_outline_rounded,
+                count: _commentCount,
+                active: false,
+                color: palette.onSurface,
+                onTap: _openComments,
+              ),
               const Spacer(),
               IconButton(
                 onPressed: () => showModalBottomSheet(
@@ -204,45 +246,6 @@ class _QuoteFrame extends StatelessWidget {
       child: EmojiText(
         '"$content"',
         style: AppTextStyles.quote,
-      ),
-    );
-  }
-}
-
-class _CommentAction extends ConsumerStatefulWidget {
-  final PostModel post;
-  const _CommentAction({required this.post});
-
-  @override
-  ConsumerState<_CommentAction> createState() => _CommentActionState();
-}
-
-class _CommentActionState extends ConsumerState<_CommentAction> {
-  late int _count;
-
-  @override
-  void initState() {
-    super.initState();
-    _count = widget.post.commentCount;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return _Action(
-      icon: Icons.chat_bubble_outline_rounded,
-      count: _count,
-      active: false,
-      color: context.palette.onSurface,
-      onTap: () => showModalBottomSheet(
-        context: context,
-        isScrollControlled: true,
-        backgroundColor: Colors.transparent,
-        builder: (_) => CommentsSheet(
-          post: widget.post,
-          onCommentAdded: () {
-            if (mounted) setState(() => _count++);
-          },
-        ),
       ),
     );
   }

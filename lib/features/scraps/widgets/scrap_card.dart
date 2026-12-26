@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/layout/masonry_config.dart';
 import '../../../core/theme/entangl_colors.dart';
 import '../../../data/models/post_model.dart';
+import '../../../domain/scrap/scrap_content.dart';
 import '../../../features/comments/widgets/comments_sheet.dart';
 import '../../../features/feed/providers/feed_provider.dart';
 import 'scrap_caption.dart';
@@ -59,7 +60,10 @@ class ScrapCard extends ConsumerWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => CommentsSheet(post: scrap),
+      builder: (_) => CommentsSheet(
+        post: scrap,
+        showPhoto: scrap.content is PhotoContent,
+      ),
     );
   }
 }

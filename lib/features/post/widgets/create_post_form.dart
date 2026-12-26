@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../../core/layout/masonry_config.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/collage_layout.dart';
 import '../../../core/theme/entangl_colors.dart';
@@ -10,6 +11,7 @@ import '../../../core/theme/post_format.dart';
 import '../../../shared/widgets/collage_frame.dart';
 import '../../../shared/widgets/emoji_text.dart';
 import '../../../shared/widgets/mascot_widgets.dart';
+import '../../scraps/widgets/photo_frame.dart';
 import '../providers/create_post_provider.dart';
 
 const _maxChars = 500;
@@ -50,8 +52,8 @@ class _CreatePostFormState extends ConsumerState<CreatePostForm> {
 
   Future<void> _pickImage(ImageSource source) async {
     final picker = ImagePicker();
-    final picked = await picker.pickImage(source: source, imageQuality: 85);
-    if (picked == null) return;
+    final picked = await picker.pickImage(source: source);
+    if (picked == null || !mounted) return;
     final file = File(picked.path);
     var guessed = PostFormat.square;
     int? width;
@@ -61,8 +63,10 @@ class _CreatePostFormState extends ConsumerState<CreatePostForm> {
       final decoded = await decodeImageFromList(bytes);
       width = decoded.width;
       height = decoded.height;
-      guessed = PostFormat.fromPixelSize(decoded.width, decoded.height);
+      decoded.dispose();
+      guessed = PostFormat.fromPixelSize(width, height);
     } catch (_) {}
+    if (!mounted) return;
     ref.read(createPostProvider.notifier).setImage(
           file,
           format: guessed,
@@ -237,29 +241,20 @@ class _CreatePostFormState extends ConsumerState<CreatePostForm> {
                       ),
                       if (state.imageFile != null) ...[
                         const SizedBox(height: 8),
-                        _FormatChips(
-                          selected: state.format,
-                          onSelect: (f) => ref
-                              .read(createPostProvider.notifier)
-                              .setFormat(f),
-                        ),
-                        const SizedBox(height: 12),
                         Stack(
                           children: [
-                            AspectRatio(
-                              aspectRatio: state.format.isMedia
-                                  ? state.format.aspectRatio
-                                  : 1,
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(
-                                    color: palette.onSurface,
-                                    width: 1.5,
-                                  ),
-                                  image: DecorationImage(
-                                    image: FileImage(state.imageFile!),
-                                    fit: BoxFit.cover,
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(
+                                MasonryConfig.scraps.cardRadius,
+                              ),
+                              child: PhotoFrame(
+                                originalRatio: state.photoAspectRatio,
+                                builder: (fit) => Image.file(
+                                  state.imageFile!,
+                                  fit: fit,
+                                  alignment: Alignment.center,
+                                  errorBuilder: (_, __, ___) => const Icon(
+                                    Icons.broken_image_outlined,
                                   ),
                                 ),
                               ),
@@ -456,38 +451,6 @@ class _CreatePostFormState extends ConsumerState<CreatePostForm> {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _FormatChips extends StatelessWidget {
-  final PostFormat selected;
-  final ValueChanged<PostFormat> onSelect;
-
-  const _FormatChips({required this.selected, required this.onSelect});
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Row(
-      children: PostFormat.mediaFormats.map((f) {
-        final active = selected == f;
-        return Padding(
-          padding: const EdgeInsets.only(right: 8),
-          child: GestureDetector(
-            onTap: () => onSelect(f),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: active ? palette.navActive : palette.surfaceLowest,
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: palette.onSurface, width: 1.5),
-              ),
-              child: Text(f.label, style: AppTextStyles.labelSmall),
-            ),
-          ),
-        );
-      }).toList(),
     );
   }
 }

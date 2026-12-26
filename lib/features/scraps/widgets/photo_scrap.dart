@@ -4,6 +4,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '../../../core/theme/entangl_colors.dart';
 import '../../../domain/scrap/scrap_content.dart';
+import 'photo_frame.dart';
 
 class PhotoScrap extends StatefulWidget {
   final PhotoContent content;
@@ -99,16 +100,17 @@ class _PhotoScrapState extends State<PhotoScrap> {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    return AspectRatio(
-      aspectRatio: _aspect,
-      child: Stack(
+    return PhotoFrame(
+      originalRatio: _aspect,
+      builder: (fit) => Stack(
         fit: StackFit.expand,
         children: [
           ColoredBox(color: palette.surfaceHigh),
           CachedNetworkImage(
             imageUrl: widget.content.url,
             width: double.infinity,
-            fit: BoxFit.contain,
+            fit: fit,
+            alignment: Alignment.center,
             fadeInDuration: const Duration(milliseconds: 180),
             placeholder: (_, __) => ColoredBox(color: palette.surfaceHigh),
             errorWidget: (_, __, ___) => Icon(

@@ -1,25 +1,30 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:timeago/timeago.dart' as timeago;
+
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/entangl_colors.dart';
 import '../../../data/models/comment_model.dart';
 import '../../../data/models/post_model.dart';
 import '../../../data/services/supabase_service.dart';
+import '../../../domain/scrap/scrap_content.dart';
 import '../../../shared/widgets/avatar_widget.dart';
 import '../../../shared/widgets/mascot_widgets.dart';
 import '../providers/comments_provider.dart';
 
 class CommentsSheet extends ConsumerWidget {
-  final PostModel     post;
+  final PostModel post;
   final VoidCallback? onCommentAdded;
+  final bool showPhoto;
 
   const CommentsSheet({
     super.key,
     required this.post,
     this.onCommentAdded,
+    this.showPhoto = false,
   });
 
   @override
@@ -27,109 +32,184 @@ class CommentsSheet extends ConsumerWidget {
     final commentsAsync = ref.watch(commentsProvider(post.id));
     final isPostOwner = post.userId == SupabaseService.currentUserId;
 
+    final content = post.content;
+    final hasPhoto = showPhoto && content is PhotoContent;
+
+    final commentsHeader = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+      child: Row(
+        children: [
+          Text(
+            'Comments',
+            style: AppTextStyles.sectionTitle.copyWith(
+              color: AppColors.textPrimary,
+              fontSize: 20,
+            ),
+          ),
+          const Spacer(),
+          commentsAsync
+                  .whenData(
+                    (c) => Text(
+                      '${c.fold(0, (n, c) => n + 1 + c.replies.length)}',
+                      style: const TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 14,
+                      ),
+                    ),
+                  )
+                  .value ??
+              const SizedBox.shrink(),
+          const SizedBox(width: 8),
+          IconButton(
+            onPressed: () => Navigator.pop(context),
+            icon: const Icon(
+              Icons.close,
+              color: AppColors.textSecondary,
+              size: 20,
+            ),
+          ),
+        ],
+      ),
+    );
+
+    final emptyComments = Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const GhostMascot(expression: GhostExpression.floating, size: 88),
+          const SizedBox(height: 16),
+          Text(
+            'No comments yet',
+            style: AppTextStyles.displayMd.copyWith(
+              color: AppColors.textPrimary,
+              fontSize: 18,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Be the first to share your thoughts!',
+            style: AppTextStyles.bodyMedium.copyWith(
+              color: AppColors.textTertiary,
+            ),
+          ),
+        ],
+      ),
+    );
+
     return Container(
       decoration: BoxDecoration(
         color: AppColors.inkMid,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        border: Border.all(
-          color: AppColors.borderSubtle,
-          width: 0.5,
-        ),
+        border: Border.all(color: AppColors.borderSubtle, width: 0.5),
       ),
       child: DraggableScrollableSheet(
         initialChildSize: 0.75,
-        maxChildSize:     0.95,
-        minChildSize:     0.4,
-        expand:           false,
-        builder: (_, scrollController) => Column(children: [
-          const SizedBox(height: 8),
-          Container(
-            width: 40, height: 4,
-            decoration: BoxDecoration(
-              color: AppColors.textMuted.withOpacity(0.2),
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(
-                horizontal: 20, vertical: 14),
-            child: Row(children: [
-              Text('Comments',
-                  style: AppTextStyles.sectionTitle.copyWith(
-                      color: AppColors.textPrimary,
-                      fontSize: 20)),
-              const Spacer(),
-              commentsAsync.whenData((c) => Text(
-                    '${c.fold(0, (n, c) => n + 1 + c.replies.length)}',
-                    style: const TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: 14,
-                    ),
-                  )).value ??
-                  const SizedBox.shrink(),
-              const SizedBox(width: 8),
-              IconButton(
-                onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.close,
-                    color: AppColors.textSecondary,
-                    size: 20),
+        maxChildSize: 0.95,
+        minChildSize: 0.4,
+        expand: false,
+        builder: (_, scrollController) => Column(
+          children: [
+            const SizedBox(height: 8),
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: AppColors.textMuted.withOpacity(0.2),
+                borderRadius: BorderRadius.circular(2),
               ),
-            ]),
-          ),
-          Expanded(
-            child: commentsAsync.when(
-              loading: () => const Center(
-                  child: CircularProgressIndicator(
-                      color: AppColors.cream100, strokeWidth: 2)),
-              error: (e, _) => const Center(
-                  child: Text('Could not load comments',
-                      style: TextStyle(
-                          color: AppColors.textSecondary))),
-              data: (comments) => comments.isEmpty
-                  ? Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const GhostMascot(
-                            expression: GhostExpression.floating,
-                            size: 88,
-                          ),
-                          const SizedBox(height: 16),
-                          Text(
-                            'No comments yet',
-                            style: AppTextStyles.displayMd.copyWith(
-                              color: AppColors.textPrimary,
-                              fontSize: 18,
+            ),
+            if (!hasPhoto) commentsHeader,
+            Expanded(
+              child: hasPhoto
+                  ? CustomScrollView(
+                      controller: scrollController,
+                      slivers: [
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxHeight:
+                                    MediaQuery.sizeOf(context).height * 0.5,
+                              ),
+                              child: CachedNetworkImage(
+                                imageUrl: content.url,
+                                width: double.infinity,
+                                fit: BoxFit.contain,
+                                placeholder: (_, __) => const SizedBox(
+                                  height: 100,
+                                  child: Center(
+                                    child: CircularProgressIndicator(),
+                                  ),
+                                ),
+                                errorWidget: (_, __, ___) => const SizedBox(
+                                  height: 100,
+                                  child: Icon(Icons.broken_image_outlined),
+                                ),
+                              ),
                             ),
                           ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Be the first to share your thoughts!',
-                            style: AppTextStyles.bodyMedium.copyWith(
-                              color: AppColors.textTertiary,
+                        ),
+                        SliverToBoxAdapter(child: commentsHeader),
+                        commentsAsync.when(
+                          loading: () => const SliverToBoxAdapter(
+                            child: Center(child: CircularProgressIndicator()),
+                          ),
+                          error: (_, __) => const SliverToBoxAdapter(
+                            child: Center(
+                              child: Text('Could not load comments'),
                             ),
                           ),
-                        ],
-                      ),
+                          data: (comments) => comments.isEmpty
+                              ? SliverToBoxAdapter(child: emptyComments)
+                              : SliverPadding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                  ),
+                                  sliver: SliverList.builder(
+                                    itemCount: comments.length,
+                                    itemBuilder: (_, index) => CommentTile(
+                                      comment: comments[index],
+                                      isPostOwner: isPostOwner,
+                                      postId: post.id,
+                                    ),
+                                  ),
+                                ),
+                        ),
+                      ],
                     )
-                  : ListView.builder(
-                      controller:  scrollController,
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 16),
-                      itemCount:   comments.length,
-                      itemBuilder: (_, i) => CommentTile(
-                        comment:     comments[i],
-                        isPostOwner: isPostOwner,
-                        postId:      post.id,
+                  : commentsAsync.when(
+                      loading: () => const Center(
+                        child: CircularProgressIndicator(
+                          color: AppColors.cream100,
+                          strokeWidth: 2,
+                        ),
                       ),
+                      error: (e, _) => const Center(
+                        child: Text(
+                          'Could not load comments',
+                          style: TextStyle(color: AppColors.textSecondary),
+                        ),
+                      ),
+                      data: (comments) => comments.isEmpty
+                          ? emptyComments
+                          : ListView.builder(
+                              controller: scrollController,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                              ),
+                              itemCount: comments.length,
+                              itemBuilder: (_, i) => CommentTile(
+                                comment: comments[i],
+                                isPostOwner: isPostOwner,
+                                postId: post.id,
+                              ),
+                            ),
                     ),
             ),
-          ),
-          _CommentInput(
-            postId:         post.id,
-            onCommentAdded: onCommentAdded,
-          ),
-        ]),
+            _CommentInput(postId: post.id, onCommentAdded: onCommentAdded),
+          ],
+        ),
       ),
     );
   }

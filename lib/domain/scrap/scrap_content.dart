@@ -64,7 +64,8 @@ final class PhotoContent extends ScrapContent {
   double get aspectRatio => dimensions.aspectRatio;
 
   @override
-  double heightFor(double width) => dimensions.heightFor(width);
+  double heightFor(double width) =>
+      width / MediaDimensions.cardAspectRatio(aspectRatio);
 }
 
 final class TextContent extends ScrapContent {

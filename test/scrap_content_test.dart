@@ -24,13 +24,27 @@ void main() {
     test('maps collage json to CollageContent', () {
       final content = ScrapContent.fromStored(
         text: 'board',
-        imageUrl:
-            '{"kind":"collage","layout":"trioLeft","urls":["a","b","c"]}',
+        imageUrl: '{"kind":"collage","layout":"trioLeft","urls":["a","b","c"]}',
       );
       expect(content, isA<CollageContent>());
       final collage = content as CollageContent;
       expect(collage.layout, CollageLayout.trioLeft);
       expect(collage.urls, ['a', 'b', 'c']);
+    });
+
+    test('keeps legacy filename ratios until the image decodes', () {
+      for (final (name, ratio) in [
+        ('square', 1.0),
+        ('portrait', 0.8),
+        ('landscape', 16 / 9)
+      ]) {
+        final photo = ScrapContent.fromStored(
+          text: '',
+          imageUrl: 'https://cdn/u/1_$name.jpg',
+        ) as PhotoContent;
+        expect(photo.hasStoredSize, isFalse);
+        expect(photo.aspectRatio, closeTo(ratio, 0.002));
+      }
     });
 
     test('maps text-only rows to TextContent', () {
@@ -41,6 +55,22 @@ void main() {
   });
 
   group('content height contract', () {
+    test('photo card limits preserve the original aspect ratio', () {
+      for (final (width, height, displayRatio) in [
+        (50, 100, 0.5),
+        (191, 100, 1.91),
+        (49, 100, 0.5),
+        (192, 100, 1.91),
+      ]) {
+        final photo = PhotoContent(
+          url: 'https://cdn/x.jpg',
+          dimensions: MediaDimensions(width: width, height: height),
+        );
+        expect(photo.aspectRatio, width / height);
+        expect(photo.heightFor(175), closeTo(175 / displayRatio, 0.001));
+      }
+    });
+
     test('photo height uses stored pixels, not a format frame', () {
       const photo = PhotoContent(
         url: 'https://cdn/x.jpg',

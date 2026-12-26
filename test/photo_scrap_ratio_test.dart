@@ -58,7 +58,7 @@ void main() {
         firstImage.decode();
         await tester.pump();
         if (!disposeBeforeDecode) {
-          expect(tester.getSize(photo).height, 100);
+          expect(tester.getSize(photo).height, closeTo(200 / 1.91, 0.001));
           await tester.pumpWidget(const SizedBox());
         }
 
@@ -66,7 +66,7 @@ void main() {
         imageCache.evict(key);
         imageCache.putIfAbsent(key, _ControlledImage.new);
         await tester.pumpWidget(card());
-        expect(tester.getSize(photo).height, 100);
+        expect(tester.getSize(photo).height, closeTo(200 / 1.91, 0.001));
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox());
       },

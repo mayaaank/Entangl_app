@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/layout/media_dimensions.dart';
 import '../../../core/theme/collage_layout.dart';
 import '../../../core/theme/post_format.dart';
 import '../../feed/providers/feed_provider.dart';
@@ -41,6 +42,15 @@ class CreatePostState {
         !isSubmitting;
   }
 
+  double get photoAspectRatio {
+    final width = imageWidth;
+    final height = imageHeight;
+    if (width == null || height == null || width <= 0 || height <= 0) {
+      return MediaDimensions.fallback(format.aspectRatio).aspectRatio;
+    }
+    return MediaDimensions(width: width, height: height).aspectRatio;
+  }
+
   CreatePostState copyWith({
     String? content,
     File? imageFile,
@@ -67,8 +77,12 @@ class CreatePostState {
         collageFiles:
             clearCollage == true ? const [] : collageFiles ?? this.collageFiles,
         collageLayout: collageLayout ?? this.collageLayout,
-        imageWidth: clearImage == true ? null : imageWidth ?? this.imageWidth,
-        imageHeight: clearImage == true ? null : imageHeight ?? this.imageHeight,
+        imageWidth: clearImage == true
+            ? null
+            : imageWidth ?? (imageFile == null ? this.imageWidth : null),
+        imageHeight: clearImage == true
+            ? null
+            : imageHeight ?? (imageFile == null ? this.imageHeight : null),
         isSubmitting: isSubmitting ?? this.isSubmitting,
         error: error,
         submitted: submitted ?? this.submitted,
@@ -97,20 +111,6 @@ class CreatePostNotifier extends Notifier<CreatePostState> {
                 ? state.format
                 : PostFormat.square),
       );
-
-  void setFormat(PostFormat format) {
-    if (format == PostFormat.text) {
-      state = state.copyWith(
-        format: PostFormat.text,
-        clearImage: true,
-        clearCollage: true,
-      );
-    } else if (format == PostFormat.collage) {
-      state = state.copyWith(format: PostFormat.collage, clearImage: true);
-    } else {
-      state = state.copyWith(format: format, clearCollage: true);
-    }
-  }
 
   void setCollage(List<File> files, CollageLayout layout) =>
       state = state.copyWith(

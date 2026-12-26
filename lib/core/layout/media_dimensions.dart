@@ -2,6 +2,9 @@
 ///
 /// `width / height` lives here — not on PostModel, MasonryEngine, or widgets.
 class MediaDimensions {
+  static const minCardAspectRatio = 0.5;
+  static const maxCardAspectRatio = 1.91;
+
   final int width;
   final int height;
 
@@ -17,6 +20,9 @@ class MediaDimensions {
     if (!isValid) return 1;
     return width / height;
   }
+
+  static double cardAspectRatio(double originalRatio) =>
+      originalRatio.clamp(minCardAspectRatio, maxCardAspectRatio).toDouble();
 
   double heightFor(double boxWidth) {
     final ratio = aspectRatio;
