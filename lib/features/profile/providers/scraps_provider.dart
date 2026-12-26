@@ -29,8 +29,7 @@ class ScrapsPage {
 class ScrapsNotifier extends FamilyAsyncNotifier<ScrapsPage, String> {
   @override
   Future<ScrapsPage> build(String userId) async {
-    final items =
-        await ref.read(postsRepositoryProvider).getUserPosts(userId);
+    final items = await ref.read(postsRepositoryProvider).getUserPosts(userId);
     return ScrapsPage(
       items: items,
       hasMore: items.length >= AppConstants.feedPageSize,
@@ -39,19 +38,30 @@ class ScrapsNotifier extends FamilyAsyncNotifier<ScrapsPage, String> {
 
   Future<void> loadMore() async {
     final current = state.valueOrNull;
-    if (current == null || !current.hasMore || current.loadingMore) return;
-    state = AsyncData(current.copyWith(loadingMore: true));
+    if (state.isLoading ||
+        current == null ||
+        !current.hasMore ||
+        current.loadingMore) {
+      return;
+    }
+    final loading = current.copyWith(loadingMore: true);
+    state = AsyncData(loading);
+    ScrapsPage result;
     try {
       final next = await ref.read(postsRepositoryProvider).getUserPosts(
             arg,
             offset: current.items.length,
           );
-      state = AsyncData(ScrapsPage(
+      result = ScrapsPage(
         items: [...current.items, ...next],
         hasMore: next.length >= AppConstants.feedPageSize,
-      ));
+      );
     } catch (_) {
-      state = AsyncData(current.copyWith(loadingMore: false));
+      result = current;
+    }
+    // A refresh can replace the page while the next request is in flight.
+    if (!state.isLoading && identical(state.valueOrNull, loading)) {
+      state = AsyncData(result);
     }
   }
 
