@@ -1,67 +1,26 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../data/models/post_model.dart';
-import '../../../data/repositories/posts_repository.dart';
+import 'post_reactions_provider.dart';
 
-final postsRepositoryProvider =
-    Provider<PostsRepository>((_) => PostsRepository());
+export 'post_reactions_provider.dart' show postsRepositoryProvider;
 
 class FeedNotifier extends AsyncNotifier<List<PostModel>> {
-  // Track in-flight optimistic state so DB rebuilds
-  // don't overwrite what the user just tapped.
-  final _likedIds    = <String>{};
-  final _dislikedIds = <String>{};
-  final _unlikedIds  = <String>{};
-  final _undislikedIds = <String>{};
-
   @override
   Future<List<PostModel>> build() async {
+    ref.watch(sessionGenerationProvider);
     final posts = await ref.read(postsRepositoryProvider).getFeedPosts();
-    return _applyPending(posts);
-  }
-
-  // Apply any in-flight optimistic state on top of fresh DB data
-  List<PostModel> _applyPending(List<PostModel> posts) {
-    return posts.map((p) {
-      var post = p;
-      if (_likedIds.contains(p.id) && !p.isLiked) {
-        post = post.copyWith(
-          isLiked:    true,
-          isDisliked: false,
-          likeCount:  post.likeCount + 1,
-          dislikeCount: post.isDisliked
-              ? post.dislikeCount - 1
-              : post.dislikeCount,
-        );
-      } else if (_unlikedIds.contains(p.id) && p.isLiked) {
-        post = post.copyWith(
-          isLiked:   false,
-          likeCount: post.likeCount - 1,
-        );
-      }
-      if (_dislikedIds.contains(p.id) && !p.isDisliked) {
-        post = post.copyWith(
-          isDisliked:  true,
-          isLiked:     false,
-          dislikeCount: post.dislikeCount + 1,
-          likeCount: post.isLiked
-              ? post.likeCount - 1
-              : post.likeCount,
-        );
-      } else if (_undislikedIds.contains(p.id) && p.isDisliked) {
-        post = post.copyWith(
-          isDisliked:   false,
-          dislikeCount: post.dislikeCount - 1,
-        );
-      }
-      return post;
-    }).toList();
+    ref.read(postReactionsProvider.notifier).syncFromServer(posts);
+    return posts;
   }
 
   Future<void> refresh() async {
     state = const AsyncLoading();
-    state = await AsyncValue.guard(
-        () => ref.read(postsRepositoryProvider).getFeedPosts());
+    state = await AsyncValue.guard(() async {
+      final posts = await ref.read(postsRepositoryProvider).getFeedPosts();
+      ref.read(postReactionsProvider.notifier).syncFromServer(posts);
+      return posts;
+    });
   }
 
   Future<void> loadMore() async {
@@ -72,121 +31,12 @@ class FeedNotifier extends AsyncNotifier<List<PostModel>> {
           .read(postsRepositoryProvider)
           .getFeedPosts(offset: current.length);
       if (more.isNotEmpty) {
-        state = AsyncData([...current, ..._applyPending(more)]);
+        ref.read(postReactionsProvider.notifier).syncFromServer(more);
+        state = AsyncData([...current, ...more]);
       }
     } catch (e) {
       debugPrint('CONNECT loadMore error: $e');
     }
-  }
-
-  void toggleLike(String postId) {
-    final posts = state.valueOrNull;
-    if (posts == null) return;
-    final idx = posts.indexWhere((p) => p.id == postId);
-    if (idx == -1) return;
-
-    final post      = posts[idx];
-    final nowLiked  = !post.isLiked;
-    final repo      = ref.read(postsRepositoryProvider);
-
-    // Update pending sets
-    if (nowLiked) {
-      _likedIds.add(postId);
-      _unlikedIds.remove(postId);
-      _dislikedIds.remove(postId);
-      _undislikedIds.add(postId);
-    } else {
-      _unlikedIds.add(postId);
-      _likedIds.remove(postId);
-    }
-
-    // Apply immediately to current state
-    final updated = post.copyWith(
-      isLiked:      nowLiked,
-      isDisliked:   nowLiked ? false : post.isDisliked,
-      likeCount:    nowLiked ? post.likeCount + 1 : post.likeCount - 1,
-      dislikeCount: nowLiked && post.isDisliked
-          ? post.dislikeCount - 1
-          : post.dislikeCount,
-    );
-    final newList = [...posts];
-    newList[idx]  = updated;
-    state         = AsyncData(newList);
-
-    // Persist — clear pending on success or revert on failure
-    (nowLiked ? repo.likePost(postId) : repo.unlikePost(postId))
-        .then((_) {
-      _likedIds.remove(postId);
-      _unlikedIds.remove(postId);
-    }).catchError((e) {
-      debugPrint('CONNECT like error: $e');
-      _likedIds.remove(postId);
-      _unlikedIds.remove(postId);
-      _dislikedIds.remove(postId);
-      _undislikedIds.remove(postId);
-      // Revert
-      final current = state.valueOrNull ?? [];
-      final i = current.indexWhere((p) => p.id == postId);
-      if (i == -1) return;
-      final reverted = [...current];
-      reverted[i] = post;
-      state = AsyncData(reverted);
-    });
-  }
-
-  void toggleDislike(String postId) {
-    final posts = state.valueOrNull;
-    if (posts == null) return;
-    final idx = posts.indexWhere((p) => p.id == postId);
-    if (idx == -1) return;
-
-    final post         = posts[idx];
-    final nowDisliked  = !post.isDisliked;
-    final repo         = ref.read(postsRepositoryProvider);
-
-    if (nowDisliked) {
-      _dislikedIds.add(postId);
-      _undislikedIds.remove(postId);
-      _likedIds.remove(postId);
-      _unlikedIds.add(postId);
-    } else {
-      _undislikedIds.add(postId);
-      _dislikedIds.remove(postId);
-    }
-
-    final updated = post.copyWith(
-      isDisliked:   nowDisliked,
-      isLiked:      nowDisliked ? false : post.isLiked,
-      dislikeCount: nowDisliked
-          ? post.dislikeCount + 1
-          : post.dislikeCount - 1,
-      likeCount: nowDisliked && post.isLiked
-          ? post.likeCount - 1
-          : post.likeCount,
-    );
-    final newList = [...posts];
-    newList[idx]  = updated;
-    state         = AsyncData(newList);
-
-    (nowDisliked
-            ? repo.dislikePost(postId)
-            : repo.undislikePost(postId))
-        .then((_) {
-      _dislikedIds.remove(postId);
-      _undislikedIds.remove(postId);
-    }).catchError((e) {
-      debugPrint('CONNECT dislike error: $e');
-      _dislikedIds.remove(postId);
-      _undislikedIds.remove(postId);
-      _likedIds.remove(postId);
-      _unlikedIds.remove(postId);
-      final current = state.valueOrNull ?? [];
-      final i = current.indexWhere((p) => p.id == postId);
-      if (i == -1) return;
-      final reverted = [...current];
-      reverted[i] = post;
-      state = AsyncData(reverted);
-    });
   }
 
   Future<void> deletePost(String postId) async {
@@ -202,5 +52,4 @@ class FeedNotifier extends AsyncNotifier<List<PostModel>> {
 }
 
 final feedProvider =
-    AsyncNotifierProvider<FeedNotifier, List<PostModel>>(
-        FeedNotifier.new);
+    AsyncNotifierProvider<FeedNotifier, List<PostModel>>(FeedNotifier.new);

@@ -7,12 +7,14 @@ import 'package:timeago/timeago.dart' as timeago;
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/entangl_colors.dart';
+import '../../../core/utils/snackbar.dart';
 import '../../../data/models/comment_model.dart';
 import '../../../data/models/post_model.dart';
 import '../../../data/services/supabase_service.dart';
 import '../../../domain/scrap/scrap_content.dart';
 import '../../../shared/widgets/avatar_widget.dart';
 import '../../../shared/widgets/mascot_widgets.dart';
+import '../../feed/providers/post_reactions_provider.dart';
 import '../providers/comments_provider.dart';
 
 class CommentsSheet extends ConsumerWidget {
@@ -30,6 +32,8 @@ class CommentsSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final commentsAsync = ref.watch(commentsProvider(post.id));
+    final reaction = ref.watch(postReactionByIdProvider(post.id)) ??
+        PostReaction.fromPost(post);
     final isPostOwner = post.userId == SupabaseService.currentUserId;
 
     final content = post.content;
@@ -47,6 +51,52 @@ class CommentsSheet extends ConsumerWidget {
             ),
           ),
           const Spacer(),
+          InkWell(
+            onTap: () async {
+              HapticFeedback.lightImpact();
+              final ok = await ref
+                  .read(postReactionsProvider.notifier)
+                  .toggleLike(post);
+              if (!ok && context.mounted) {
+                showErrorSnackBar(
+                  context,
+                  'Could not update like. Please try again.',
+                );
+              }
+            },
+            borderRadius: BorderRadius.circular(999),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    reaction.isLiked
+                        ? Icons.favorite_rounded
+                        : Icons.favorite_border_rounded,
+                    color: reaction.isLiked
+                        ? context.palette.error
+                        : AppColors.textSecondary,
+                    size: 20,
+                  ),
+                  if (reaction.likeCount > 0) ...[
+                    const SizedBox(width: 4),
+                    Text(
+                      '${reaction.likeCount}',
+                      style: TextStyle(
+                        color: reaction.isLiked
+                            ? context.palette.error
+                            : AppColors.textSecondary,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 4),
           commentsAsync
                   .whenData(
                     (c) => Text(

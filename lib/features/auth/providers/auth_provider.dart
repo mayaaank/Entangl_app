@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../data/repositories/auth_repository.dart';
 import '../../../data/repositories/users_repository.dart';
 import '../../../data/services/push_notification_service.dart';
+import '../../feed/providers/post_reactions_provider.dart';
 
 final authRepositoryProvider = Provider<AuthRepository>((_) => AuthRepository());
 
@@ -74,6 +75,7 @@ class AuthNotifier extends AsyncNotifier<void> {
         // Remove this device token while the session is still valid (RLS).
         await PushNotificationService.instance.unregisterToken();
       } catch (_) {}
+      ref.read(postReactionsProvider.notifier).clear();
       await ref.read(authRepositoryProvider).signOut();
     });
   }
@@ -104,6 +106,7 @@ class AuthNotifier extends AsyncNotifier<void> {
       try {
         await PushNotificationService.instance.unregisterToken();
       } catch (_) {}
+      ref.read(postReactionsProvider.notifier).clear();
       await ref.read(authRepositoryProvider).deleteAccount(password: password);
     });
   }

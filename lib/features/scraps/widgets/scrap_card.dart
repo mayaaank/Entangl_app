@@ -3,10 +3,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/layout/masonry_config.dart';
 import '../../../core/theme/entangl_colors.dart';
+import '../../../core/utils/snackbar.dart';
 import '../../../data/models/post_model.dart';
 import '../../../domain/scrap/scrap_content.dart';
 import '../../../features/comments/widgets/comments_sheet.dart';
-import '../../../features/feed/providers/feed_provider.dart';
+import '../../../features/feed/providers/post_reactions_provider.dart';
 import 'scrap_caption.dart';
 import 'scrap_content_view.dart';
 
@@ -26,12 +27,28 @@ class ScrapCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final palette = context.palette;
+    final reaction = ref.watch(postReactionByIdProvider(scrap.id)) ??
+        PostReaction.fromPost(scrap);
+
+    final content = ScrapContentView(
+      content: scrap.content,
+      width: cardWidth,
+      liked: reaction.isLiked,
+    );
 
     return GestureDetector(
       onTap: () => _openDetail(context),
-      onLongPress: () {
+      onLongPress: () async {
         HapticFeedback.lightImpact();
-        ref.read(feedProvider.notifier).toggleLike(scrap.id);
+        final ok = await ref
+            .read(postReactionsProvider.notifier)
+            .toggleLike(scrap);
+        if (!ok && context.mounted) {
+          showErrorSnackBar(
+            context,
+            'Could not update like. Please try again.',
+          );
+        }
       },
       child: Container(
         width: cardWidth,
@@ -43,11 +60,19 @@ class ScrapCard extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ScrapContentView(
-              content: scrap.content,
-              width: cardWidth,
-              liked: scrap.isLiked,
-            ),
+            if (scrap.content is! PhotoContent && reaction.isLiked)
+              Stack(
+                children: [
+                  content,
+                  const Positioned(
+                    right: 8,
+                    bottom: 8,
+                    child: Icon(Icons.favorite_rounded, size: 16),
+                  ),
+                ],
+              )
+            else
+              content,
             if (scrap.caption.isNotEmpty) ScrapCaption(text: scrap.caption),
           ],
         ),

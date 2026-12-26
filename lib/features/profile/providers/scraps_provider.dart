@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../data/models/post_model.dart';
-import '../../feed/providers/feed_provider.dart';
+import '../../feed/providers/post_reactions_provider.dart';
 
 class ScrapsPage {
   final List<PostModel> items;
@@ -29,7 +29,9 @@ class ScrapsPage {
 class ScrapsNotifier extends FamilyAsyncNotifier<ScrapsPage, String> {
   @override
   Future<ScrapsPage> build(String userId) async {
+    ref.watch(sessionGenerationProvider);
     final items = await ref.read(postsRepositoryProvider).getUserPosts(userId);
+    ref.read(postReactionsProvider.notifier).syncFromServer(items);
     return ScrapsPage(
       items: items,
       hasMore: items.length >= AppConstants.feedPageSize,
@@ -52,6 +54,7 @@ class ScrapsNotifier extends FamilyAsyncNotifier<ScrapsPage, String> {
             arg,
             offset: current.items.length,
           );
+      ref.read(postReactionsProvider.notifier).syncFromServer(next);
       result = ScrapsPage(
         items: [...current.items, ...next],
         hasMore: next.length >= AppConstants.feedPageSize,
