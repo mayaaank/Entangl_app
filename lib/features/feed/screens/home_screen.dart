@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/router/app_router.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
-import '../../../features/stories/widgets/story_circles_row.dart';
+import '../../../core/theme/entangl_colors.dart';
 import '../../../shared/widgets/connect_nav_bar.dart';
 import '../../../shared/widgets/gradient_button.dart';
 import '../../../shared/widgets/mascot_widgets.dart';
@@ -12,6 +12,8 @@ import '../../../shared/widgets/post_card.dart';
 import '../../../shared/widgets/tactile_connector.dart';
 import '../../notifications/providers/notifications_provider.dart';
 import '../../search/screens/search_screen.dart';
+import '../../stories/providers/stories_provider.dart';
+import '../../stories/widgets/story_circles_row.dart';
 import '../providers/feed_provider.dart';
 
 class HomeScreen extends ConsumerWidget {
@@ -19,25 +21,34 @@ class HomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      extendBody: true,
-      body: const _HomeBody(),
-      bottomNavigationBar: ConnectNavBar(
-        currentIndex: 0,
-        onTap: (i) {
-          switch (i) {
-            case 1:
-              context.push(AppRoutes.createPost);
-              break;
-            case 2:
-              context.push(AppRoutes.notifications);
-              break;
-            case 3:
-              context.push(AppRoutes.profile);
-              break;
-          }
-        },
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final overlay = (isDark
+            ? SystemUiOverlayStyle.light
+            : SystemUiOverlayStyle.dark)
+        .copyWith(statusBarColor: Colors.transparent);
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: overlay,
+      child: Scaffold(
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        extendBody: true,
+        body: const _HomeBody(),
+        bottomNavigationBar: ConnectNavBar(
+          currentIndex: 0,
+          onTap: (i) {
+            switch (i) {
+              case 1:
+                context.push(AppRoutes.createPost);
+                break;
+              case 2:
+                context.push(AppRoutes.notifications);
+                break;
+              case 3:
+                context.push(AppRoutes.profile);
+                break;
+            }
+          },
+        ),
       ),
     );
   }
@@ -74,14 +85,20 @@ class _HomeBodyState extends ConsumerState<_HomeBody> {
 
   @override
   Widget build(BuildContext context) {
-    final top = MediaQuery.of(context).padding.top;
+    final palette = context.palette;
+    final padding = MediaQuery.paddingOf(context);
     final feedAsync = ref.watch(feedProvider);
+    final isLoadingPage =
+        ref.watch(feedPageLoadingProvider) && !feedAsync.isLoading;
 
     return RefreshIndicator(
-      color: AppColors.primary,
-      backgroundColor: AppColors.surfaceLowest,
-      displacement: top + 72,
-      onRefresh: () async => ref.refresh(feedProvider),
+      color: palette.primary,
+      backgroundColor: palette.surfaceLowest,
+      displacement: padding.top + 72,
+      onRefresh: () => Future.wait<void>([
+        ref.read(feedProvider.notifier).refresh(),
+        ref.read(storiesProvider.notifier).refresh(),
+      ]),
       child: CustomScrollView(
         controller: _scrollCtrl,
         physics: const BouncingScrollPhysics(
@@ -90,12 +107,12 @@ class _HomeBodyState extends ConsumerState<_HomeBody> {
         slivers: [
           SliverToBoxAdapter(
             child: Container(
-              padding: EdgeInsets.only(top: top),
+              padding: EdgeInsets.only(top: padding.top),
               decoration: BoxDecoration(
-                color: Theme.of(context).scaffoldBackgroundColor,
+                color: palette.surface,
                 border: Border(
                   bottom: BorderSide(
-                    color: Theme.of(context).colorScheme.outlineVariant,
+                    color: palette.outlineVariant,
                     width: 1.5,
                   ),
                 ),
@@ -106,9 +123,9 @@ class _HomeBodyState extends ConsumerState<_HomeBody> {
                   children: [
                     IconButton(
                       onPressed: () => context.push(AppRoutes.settings),
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.menu_rounded,
-                        color: AppColors.onSurfaceVariant,
+                        color: palette.onSurfaceVariant,
                       ),
                     ),
                     Expanded(
@@ -123,9 +140,9 @@ class _HomeBodyState extends ConsumerState<_HomeBody> {
                         context: context,
                         delegate: UserSearchDelegate(ref),
                       ),
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.search_rounded,
-                        color: AppColors.onSurfaceVariant,
+                        color: palette.onSurfaceVariant,
                       ),
                     ),
                     _NotifBell(),
@@ -142,6 +159,7 @@ class _HomeBodyState extends ConsumerState<_HomeBody> {
           ),
           feedAsync.when(
             loading: () => const SliverFillRemaining(
+              hasScrollBody: false,
               child: Center(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -157,9 +175,12 @@ class _HomeBodyState extends ConsumerState<_HomeBody> {
               ),
             ),
             error: (e, _) => SliverFillRemaining(
+              hasScrollBody: false,
               child: Center(
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 32),
+                  padding: EdgeInsets.fromLTRB(
+                    32, 0, 32, padding.bottom + 16,
+                  ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -174,7 +195,7 @@ class _HomeBodyState extends ConsumerState<_HomeBody> {
                         'Check your network, then try again.',
                         textAlign: TextAlign.center,
                         style: AppTextStyles.bodyMedium.copyWith(
-                          color: AppColors.onSurfaceVariant,
+                          color: palette.onSurfaceVariant,
                         ),
                       ),
                       const SizedBox(height: 20),
@@ -182,7 +203,7 @@ class _HomeBodyState extends ConsumerState<_HomeBody> {
                         width: 140,
                         child: GradientButton(
                           label: 'Retry',
-                          onTap: () => ref.refresh(feedProvider),
+                          onTap: () => ref.read(feedProvider.notifier).refresh(),
                         ),
                       ),
                     ],
@@ -192,9 +213,12 @@ class _HomeBodyState extends ConsumerState<_HomeBody> {
             ),
             data: (posts) => posts.isEmpty
                 ? SliverFillRemaining(
+                    hasScrollBody: false,
                     child: Center(
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 32),
+                        padding: EdgeInsets.fromLTRB(
+                          32, 0, 32, padding.bottom + 16,
+                        ),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -212,12 +236,12 @@ class _HomeBodyState extends ConsumerState<_HomeBody> {
                               'Be the first to post a scrap and start the thread.',
                               textAlign: TextAlign.center,
                               style: AppTextStyles.bodyMedium.copyWith(
-                                color: AppColors.onSurfaceVariant,
+                                color: palette.onSurfaceVariant,
                               ),
                             ),
                             const SizedBox(height: 24),
                             SizedBox(
-                              width: 200,
+                              width: 256,
                               child: GradientButton(
                                 label: 'New Entanglement',
                                 onTap: () =>
@@ -235,15 +259,15 @@ class _HomeBodyState extends ConsumerState<_HomeBody> {
                       delegate: SliverChildBuilderDelegate(
                         (_, i) {
                           if (i == posts.length) {
-                            return const Padding(
-                              padding: EdgeInsets.symmetric(vertical: 20),
+                            return Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 20),
                               child: Center(
                                 child: SizedBox(
                                   width: 20,
                                   height: 20,
                                   child: CircularProgressIndicator(
                                     strokeWidth: 1.5,
-                                    color: AppColors.primary,
+                                    color: palette.primary,
                                   ),
                                 ),
                               ),
@@ -256,7 +280,7 @@ class _HomeBodyState extends ConsumerState<_HomeBody> {
                             ],
                           );
                         },
-                        childCount: posts.length + 1,
+                        childCount: posts.length + (isLoadingPage ? 1 : 0),
                       ),
                     ),
                   ),
@@ -270,14 +294,16 @@ class _HomeBodyState extends ConsumerState<_HomeBody> {
 class _NotifBell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final palette = context.palette;
     final count = ref.watch(unreadCountProvider).valueOrNull ?? 0;
     return Stack(
       children: [
         IconButton(
           onPressed: () => context.push(AppRoutes.notifications),
-          icon: const Icon(
+          tooltip: count > 0 ? 'Notifications, unread activity' : 'Notifications',
+          icon: Icon(
             Icons.notifications_outlined,
-            color: AppColors.onSurfaceVariant,
+            color: palette.onSurfaceVariant,
           ),
         ),
         if (count > 0)
@@ -287,8 +313,8 @@ class _NotifBell extends ConsumerWidget {
             child: Container(
               width: 8,
               height: 8,
-              decoration: const BoxDecoration(
-                color: AppColors.secondary,
+              decoration: BoxDecoration(
+                color: palette.primary,
                 shape: BoxShape.circle,
               ),
             ),

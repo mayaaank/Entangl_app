@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/entangl_colors.dart';
 import '../../../data/models/story_model.dart';
@@ -12,8 +11,6 @@ import '../providers/stories_provider.dart';
 import '../screens/story_viewer_screen.dart';
 import 'create_story_sheet.dart';
 
-
-
 class StoryCirclesRow extends ConsumerWidget {
   const StoryCirclesRow({super.key});
 
@@ -24,8 +21,15 @@ class StoryCirclesRow extends ConsumerWidget {
     final uid = SupabaseService.currentUserId;
 
     return storiesAsync.when(
+      skipLoadingOnRefresh: !storiesAsync.hasError,
       loading: () => const _SkeletonRow(),
-      error: (_, __) => _row(context, const <UserStories>[], me, uid),
+      error: (_, __) => _row(
+        context,
+        const <UserStories>[],
+        me,
+        uid,
+        onRetry: () => ref.read(storiesProvider.notifier).refresh(),
+      ),
       data: (userStories) => _row(context, userStories, me, uid),
     );
   }
@@ -34,8 +38,9 @@ class StoryCirclesRow extends ConsumerWidget {
     BuildContext context,
     List<UserStories> userStories,
     UserModel? me,
-    String? uid,
-  ) {
+    String? uid, {
+    VoidCallback? onRetry,
+  }) {
     final others = uid == null
         ? userStories
         : userStories.where((us) => us.user.id != uid).toList();
@@ -71,6 +76,18 @@ class StoryCirclesRow extends ConsumerWidget {
                     userStories.indexOf(ownStories),
                   ),
         ),
+        if (onRetry != null)
+          SizedBox(
+            width: 184,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Couldn’t load stories', style: AppTextStyles.bodyMedium),
+                TextButton(onPressed: onRetry, child: const Text('Retry stories')),
+              ],
+            ),
+          ),
         ...others.asMap().entries.map((e) {
           return _StoryCircle(
             userStory: e.value,
@@ -116,6 +133,7 @@ class _AddStoryCircle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return Padding(
       padding: const EdgeInsets.only(right: 12),
       child: GestureDetector(
@@ -129,8 +147,8 @@ class _AddStoryCircle extends StatelessWidget {
                 height: 64,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: AppColors.surfaceHigh,
-                  border: Border.all(color: AppColors.outline, width: 1.5),
+                  color: palette.surfaceHigh,
+                  border: Border.all(color: palette.outline, width: 1.5),
                 ),
                 child: Stack(
                   children: [
@@ -140,7 +158,7 @@ class _AddStoryCircle extends StatelessWidget {
                     Positioned(
                       right: 0,
                       bottom: 0,
-                      child: _plusBadge(),
+                      child: _plusBadge(palette),
                     ),
                   ],
                 ),
@@ -149,7 +167,7 @@ class _AddStoryCircle extends StatelessWidget {
               Text(
                 'Your Story',
                 style: AppTextStyles.labelSmall.copyWith(
-                  color: AppColors.onSurfaceVariant,
+                  color: palette.onSurfaceVariant,
                   letterSpacing: 0,
                 ),
                 maxLines: 1,
@@ -162,18 +180,18 @@ class _AddStoryCircle extends StatelessWidget {
     );
   }
 
-  Widget _plusBadge() {
+  Widget _plusBadge(EntanglColors palette) {
     return GestureDetector(
       onTap: onAdd,
       child: Container(
         width: 20,
         height: 20,
         decoration: BoxDecoration(
-          color: AppColors.secondaryContainer,
+          color: palette.primary,
           shape: BoxShape.circle,
-          border: Border.all(color: AppColors.onSurface, width: 1.5),
+          border: Border.all(color: palette.surface, width: 1.5),
         ),
-        child: const Icon(Icons.add_rounded, size: 12),
+        child: Icon(Icons.add_rounded, size: 12, color: palette.onPrimary),
       ),
     );
   }
@@ -212,9 +230,9 @@ class _StoryCircle extends StatelessWidget {
                   border: Border.all(color: palette.outline, width: 1.5),
                 ),
                 child: Container(
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: AppColors.surface,
+                    color: palette.surface,
                   ),
                   alignment: Alignment.center,
                   child: AvatarWidget(
@@ -227,7 +245,7 @@ class _StoryCircle extends StatelessWidget {
               Text(
                 name,
                 style: AppTextStyles.labelSmall.copyWith(
-                  color: AppColors.onSurfaceVariant,
+                  color: palette.onSurfaceVariant,
                   letterSpacing: 0,
                 ),
                 maxLines: 1,
@@ -246,6 +264,7 @@ class _SkeletonRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return ListView.builder(
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -257,9 +276,9 @@ class _SkeletonRow extends StatelessWidget {
             Container(
               width: 64,
               height: 64,
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: AppColors.surfaceHigh,
+                color: palette.surfaceHigh,
               ),
             ),
             const SizedBox(height: 8),
@@ -267,7 +286,7 @@ class _SkeletonRow extends StatelessWidget {
               width: 40,
               height: 8,
               decoration: BoxDecoration(
-                color: AppColors.surfaceHigh,
+                color: palette.surfaceHigh,
                 borderRadius: BorderRadius.circular(4),
               ),
             ),

@@ -22,6 +22,7 @@ class NotificationsNotifier
     state = AsyncData((state.valueOrNull ?? [])
         .map((n) => n.id == id ? n.copyWith(isRead: true) : n)
         .toList());
+    ref.invalidate(unreadCountProvider);
   }
 
   Future<void> markAllRead() async {

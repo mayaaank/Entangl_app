@@ -12,9 +12,12 @@ class StoriesNotifier extends AsyncNotifier<List<UserStories>> {
       ref.read(storiesRepositoryProvider).getActiveStories();
 
   Future<void> refresh() async {
-    state = const AsyncLoading();
-    state = await AsyncValue.guard(
-        () => ref.read(storiesRepositoryProvider).getActiveStories());
+    ref.invalidateSelf();
+    try {
+      await future;
+    } catch (_) {
+      // The provider exposes the failure to the stories row.
+    }
   }
 
   Future<void> markViewed(String storyId) async {

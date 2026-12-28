@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/router/app_router.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/entangl_colors.dart';
 import '../../../shared/widgets/post_card.dart';
 import '../providers/feed_provider.dart';
 
@@ -37,12 +37,15 @@ class _FeedListState extends ConsumerState<FeedList> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final feedAsync = ref.watch(feedProvider);
+    final isLoadingPage =
+        ref.watch(feedPageLoadingProvider) && !feedAsync.isLoading;
 
     return feedAsync.when(
-      loading: () => const Center(
+      loading: () => Center(
         child: CircularProgressIndicator(
-            color: AppColors.cream100, strokeWidth: 2),
+            color: palette.primary, strokeWidth: 2),
       ),
       error: (e, _) => Center(
         child: Padding(
@@ -51,18 +54,17 @@ class _FeedListState extends ConsumerState<FeedList> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: AppColors.dislike.withOpacity(0.15),
+                color: palette.error.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(16),
               ),
-              child: const Icon(Icons.wifi_off_rounded,
-                  color: AppColors.dislike, size: 32),
+              child: Icon(Icons.wifi_off_rounded,
+                  color: palette.error, size: 32),
             ),
             const SizedBox(height: 16),
             Text(
               e.toString(),
               style: TextStyle(
-                color: AppColors.textSecondary
-                    .withOpacity(0.6),
+                color: palette.onSurfaceVariant.withValues(alpha: 0.7),
                 fontSize: 13,
               ),
               textAlign: TextAlign.center,
@@ -71,17 +73,17 @@ class _FeedListState extends ConsumerState<FeedList> {
             ),
             const SizedBox(height: 16),
             GestureDetector(
-              onTap: () => ref.refresh(feedProvider),
+              onTap: () => ref.read(feedProvider.notifier).refresh(),
               child: Container(
                 padding: const EdgeInsets.symmetric(
                     horizontal: 24, vertical: 10),
                 decoration: BoxDecoration(
-                  color: AppColors.cream100,
+                  color: palette.primary,
                   borderRadius: BorderRadius.circular(100),
                 ),
-                child: const Text('Retry',
+                child: Text('Retry',
                     style: TextStyle(
-                      color: AppColors.textOnCream,
+                      color: palette.onPrimary,
                       fontWeight: FontWeight.w600,
                     )),
               ),
@@ -96,25 +98,24 @@ class _FeedListState extends ConsumerState<FeedList> {
                 children: [
                   Container(
                     width: 72, height: 72,
-                    decoration: const BoxDecoration(
-                      color: AppColors.inkWarm,
+                    decoration: BoxDecoration(
+                      color: palette.surfaceHigh,
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(Icons.auto_awesome_rounded,
-                        color: AppColors.cream100, size: 32),
+                    child: Icon(Icons.auto_awesome_rounded,
+                        color: palette.primary, size: 32),
                   ),
                   const SizedBox(height: 20),
-                  const Text('Nothing here yet',
+                  Text('Nothing here yet',
                       style: TextStyle(
-                        color: AppColors.textPrimary,
+                        color: palette.onSurface,
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
                       )),
                   const SizedBox(height: 8),
                   Text('Be the first to post something',
                       style: TextStyle(
-                        color: AppColors.textSecondary
-                            .withOpacity(0.5),
+                        color: palette.onSurfaceVariant.withValues(alpha: 0.7),
                         fontSize: 14,
                       )),
                   const SizedBox(height: 28),
@@ -125,13 +126,13 @@ class _FeedListState extends ConsumerState<FeedList> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 28, vertical: 12),
                       decoration: BoxDecoration(
-                        color: AppColors.cream100,
+                        color: palette.primary,
                         borderRadius: BorderRadius.circular(100),
-                        boxShadow: AppColors.shadowCard,
+                        boxShadow: palette.shadowCard,
                       ),
-                      child: const Text('Create post',
+                      child: Text('Create post',
                           style: TextStyle(
-                            color: AppColors.textOnCream,
+                            color: palette.onPrimary,
                             fontWeight: FontWeight.w600,
                             fontSize: 15,
                           )),
@@ -141,26 +142,26 @@ class _FeedListState extends ConsumerState<FeedList> {
               ),
             )
           : RefreshIndicator(
-              color: AppColors.cream100,
-              backgroundColor: AppColors.inkMid,
+              color: palette.primary,
+              backgroundColor: palette.surfaceLowest,
               onRefresh: () =>
                   ref.read(feedProvider.notifier).refresh(),
               child: ListView.builder(
                 controller: _scrollController,
                 padding:
                     const EdgeInsets.only(top: 8, bottom: 120),
-                itemCount: posts.length + 1,
+                itemCount: posts.length + (isLoadingPage ? 1 : 0),
                 itemBuilder: (_, i) {
                   if (i == posts.length) {
                     // Bottom loader
-                    return const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 24),
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 24),
                       child: Center(
                         child: SizedBox(
                           width: 20, height: 20,
                           child: CircularProgressIndicator(
                             strokeWidth: 1.5,
-                            color: AppColors.cream100,
+                            color: palette.primary,
                           ),
                         ),
                       ),
