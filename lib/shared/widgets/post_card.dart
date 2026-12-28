@@ -1,7 +1,9 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:timeago/timeago.dart' as timeago;
 import '../../core/theme/app_text_styles.dart';
 import '../../core/theme/entangl_colors.dart';
@@ -72,6 +74,69 @@ class _PostCardState extends ConsumerState<PostCard> {
     }
   }
 
+  Future<void> _toggleDislike() async {
+    HapticFeedback.lightImpact();
+    final ok = await ref
+        .read(postReactionsProvider.notifier)
+        .toggleDislike(widget.post);
+    if (!ok && mounted) {
+      showErrorSnackBar(context, 'Could not update dislike. Please try again.');
+    }
+  }
+
+  void _previewAvatar(String imageUrl) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Profile photo'),
+        scrollable: true,
+        content: SizedBox(
+          width: 320,
+          child: AspectRatio(
+            aspectRatio: 1,
+            child: CachedNetworkImage(
+              imageUrl: imageUrl,
+              fit: BoxFit.contain,
+              placeholder: (_, __) => const Center(
+                child: CircularProgressIndicator(),
+              ),
+              errorWidget: (_, __, ___) => const Center(
+                child: Text('Couldn’t load the profile photo.'),
+              ),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _sharePost(BuildContext buttonContext) async {
+    final post = widget.post;
+    final parts = switch (post.content) {
+      TextContent(:final text) => [text],
+      PhotoContent(:final url) => [post.caption, url],
+      CollageContent(:final urls) => [post.caption, ...urls],
+    };
+    final text = parts.where((part) => part.trim().isNotEmpty).join('\n\n');
+    final box = buttonContext.findRenderObject() as RenderBox;
+
+    try {
+      await SharePlus.instance.share(ShareParams(
+        text: text,
+        title: 'Entangl post',
+        sharePositionOrigin: box.localToGlobal(Offset.zero) & box.size,
+      ));
+    } catch (_) {
+      if (mounted) showErrorSnackBar(context, 'Could not share this post.');
+    }
+  }
+
   Future<void> _confirmDelete() async {
     HapticFeedback.mediumImpact();
     final confirmed = await showDialog<bool>(
@@ -108,6 +173,7 @@ class _PostCardState extends ConsumerState<PostCard> {
   @override
   Widget build(BuildContext context) {
     final post = widget.post;
+    final avatarUrl = post.author?.avatarUrl?.trim();
     final reaction = ref.watch(postReactionByIdProvider(post.id)) ??
         PostReaction.fromPost(post);
     final isOwn = post.userId == SupabaseService.currentUserId;
@@ -130,13 +196,14 @@ class _PostCardState extends ConsumerState<PostCard> {
             children: [
               GestureDetector(
                 onTap: () => context.push('/profile/${post.userId}'),
-                child: AvatarWidget(
-                  imageUrl: post.author?.avatarUrl,
-                  size: 32,
-                ),
+                onLongPress: avatarUrl == null || avatarUrl.isEmpty
+                    ? null
+                    : () => _previewAvatar(avatarUrl),
+                child: AvatarWidget(imageUrl: avatarUrl, size: 32),
               ),
               const SizedBox(width: 8),
               Expanded(
+                flex: 2,
                 child: GestureDetector(
                   onTap: () => context.push('/profile/${post.userId}'),
                   child: Text(
@@ -147,9 +214,16 @@ class _PostCardState extends ConsumerState<PostCard> {
                   ),
                 ),
               ),
-              Text(
-                time != null ? timeago.format(time) : '',
-                style: AppTextStyles.timestamp,
+              Flexible(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    time != null ? timeago.format(time) : '',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.timestamp,
+                  ),
+                ),
               ),
               if (isOwn)
                 PopupMenuButton<String>(
@@ -210,6 +284,24 @@ class _PostCardState extends ConsumerState<PostCard> {
                 active: reaction.isLiked,
                 color: reaction.isLiked ? palette.error : palette.onSurface,
                 onTap: _animateLike,
+                onLongPress: () => showModalBottomSheet(
+                  context: context,
+                  isScrollControlled: true,
+                  builder: (_) => ReactionsSheet(postId: post.id),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Tooltip(
+                message: reaction.isDisliked ? 'Remove dislike' : 'Dislike post',
+                child: _Action(
+                  icon: reaction.isDisliked
+                      ? Icons.thumb_down_rounded
+                      : Icons.thumb_down_off_alt_rounded,
+                  count: reaction.dislikeCount,
+                  active: reaction.isDisliked,
+                  color: reaction.isDisliked ? palette.error : palette.onSurface,
+                  onTap: _toggleDislike,
+                ),
               ),
               const SizedBox(width: 8),
               _Action(
@@ -220,15 +312,15 @@ class _PostCardState extends ConsumerState<PostCard> {
                 onTap: _openComments,
               ),
               const Spacer(),
-              IconButton(
-                onPressed: () => showModalBottomSheet(
-                  context: context,
-                  builder: (_) => ReactionsSheet(postId: post.id),
-                ),
-                icon: Icon(
-                  Icons.ios_share_rounded,
-                  size: 20,
-                  color: palette.onSurface,
+              Builder(
+                builder: (buttonContext) => IconButton(
+                  tooltip: 'Share post',
+                  onPressed: () => _sharePost(buttonContext),
+                  icon: Icon(
+                    Icons.ios_share_rounded,
+                    size: 20,
+                    color: palette.onSurface,
+                  ),
                 ),
               ),
             ],
@@ -266,6 +358,7 @@ class _Action extends StatelessWidget {
   final bool active;
   final Color color;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
 
   const _Action({
     required this.icon,
@@ -273,12 +366,14 @@ class _Action extends StatelessWidget {
     required this.active,
     required this.color,
     required this.onTap,
+    this.onLongPress,
   });
 
   @override
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
+      onLongPress: onLongPress,
       borderRadius: BorderRadius.circular(999),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
