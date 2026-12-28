@@ -25,6 +25,7 @@ class PushNotificationService {
   static const _prefsPushKey = 'notif_push';
   static const _androidChannelId = 'entangl_push';
   static const _androidChannelName = 'Entangl notifications';
+  static const _androidSmallIcon = 'ic_stat_entangl';
 
   final FirebaseMessaging _messaging = FirebaseMessaging.instance;
   final FlutterLocalNotificationsPlugin _local =
@@ -273,7 +274,7 @@ class PushNotificationService {
   }
 
   Future<void> _initLocalNotifications() async {
-    const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+    const androidInit = AndroidInitializationSettings(_androidSmallIcon);
     const initSettings = InitializationSettings(android: androidInit);
     await _local.initialize(
       settings: initSettings,
@@ -319,7 +320,7 @@ class PushNotificationService {
           channelDescription: 'Likes, follows, comments, and other activity',
           importance: Importance.high,
           priority: Priority.high,
-          icon: '@mipmap/ic_launcher',
+          icon: _androidSmallIcon,
         ),
       ),
       payload: routePayload.toPayloadString(),
