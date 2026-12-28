@@ -287,12 +287,12 @@ class _PostsTab extends ConsumerWidget {
         ),
         data: (_) => SliverToBoxAdapter(
             child: Column(children: [
-          const SizedBox(height: 72),
+          const SizedBox(height: 24),
           const GhostMascot(
             expression: GhostExpression.floating,
-            size: 72,
+            size: 64,
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           Text(
             'Your space is empty.',
             textAlign: TextAlign.center,
@@ -307,7 +307,7 @@ class _PostsTab extends ConsumerWidget {
             ),
           ),
           if (isOwn) ...[
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 72),
               child: GradientButton(

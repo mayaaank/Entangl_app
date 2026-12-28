@@ -6,16 +6,23 @@ import '../../../data/models/profile_stats_model.dart';
 import '../../../data/models/user_model.dart';
 import '../../../data/repositories/posts_repository.dart';
 import '../../../data/repositories/users_repository.dart';
+import '../../feed/providers/feed_provider.dart';
+import '../../feed/providers/post_reactions_provider.dart';
+import '../../stories/providers/stories_provider.dart';
 
 final usersRepositoryProvider =
     Provider<UsersRepository>((_) => UsersRepository());
 
-final ownProfileProvider = FutureProvider<UserModel?>((ref) =>
-    ref.watch(usersRepositoryProvider).getOwnProfile());
+final ownProfileProvider = FutureProvider<UserModel?>((ref) {
+  ref.watch(sessionGenerationProvider);
+  return ref.watch(usersRepositoryProvider).getOwnProfile();
+});
 
 final profileStatsProvider =
-    FutureProvider.family<ProfileStatsModel?, String>((ref, userId) =>
-        ref.watch(usersRepositoryProvider).getProfileStats(userId));
+    FutureProvider.family<ProfileStatsModel?, String>((ref, userId) {
+  ref.watch(sessionGenerationProvider);
+  return ref.watch(usersRepositoryProvider).getProfileStats(userId);
+});
 
 final userPostsProvider =
     FutureProvider.family<List<PostModel>, String>((ref, userId) =>
@@ -36,7 +43,10 @@ class FollowState {
 
 class FollowNotifier extends Notifier<FollowState> {
   @override
-  FollowState build() => const FollowState();
+  FollowState build() {
+    ref.watch(sessionGenerationProvider);
+    return const FollowState();
+  }
 
   void init(bool isFollowing, String userId) {
     // Only reset if switching to a different profile
@@ -126,7 +136,10 @@ class EditProfileState {
 
 class EditProfileNotifier extends Notifier<EditProfileState> {
   @override
-  EditProfileState build() => const EditProfileState();
+  EditProfileState build() {
+    ref.watch(sessionGenerationProvider);
+    return const EditProfileState();
+  }
 
   void load(UserModel profile) {
     state = state.copyWith(
@@ -146,13 +159,23 @@ class EditProfileNotifier extends Notifier<EditProfileState> {
     if (state.isSaving) return;
     state = state.copyWith(isSaving: true);
     try {
-      await ref.read(usersRepositoryProvider).updateProfile(
+      final updated = await ref.read(usersRepositoryProvider).updateProfile(
         fullName:   state.fullName,
         username:   state.username,
         bio:        state.bio,
         avatarFile: state.avatarFile,
       );
-      state = state.copyWith(isSaving: false, saved: true);
+      ref.invalidate(ownProfileProvider);
+      ref.invalidate(profileStatsProvider(updated.id));
+      ref.invalidate(storiesProvider);
+      if (ref.exists(feedProvider)) {
+        ref.read(feedProvider.notifier).refresh();
+      }
+      state = state.copyWith(
+        isSaving: false,
+        saved: true,
+        avatarUrl: updated.avatarUrl,
+      );
     } catch (e) {
       state = state.copyWith(isSaving: false, error: e.toString());
     }

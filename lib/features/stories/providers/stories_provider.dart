@@ -2,14 +2,17 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../data/models/story_model.dart';
 import '../../../data/repositories/stories_repository.dart';
+import '../../feed/providers/post_reactions_provider.dart';
 
 final storiesRepositoryProvider =
     Provider<StoriesRepository>((_) => StoriesRepository());
 
 class StoriesNotifier extends AsyncNotifier<List<UserStories>> {
   @override
-  Future<List<UserStories>> build() =>
-      ref.read(storiesRepositoryProvider).getActiveStories();
+  Future<List<UserStories>> build() {
+    ref.watch(sessionGenerationProvider);
+    return ref.read(storiesRepositoryProvider).getActiveStories();
+  }
 
   Future<void> refresh() async {
     ref.invalidateSelf();

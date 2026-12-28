@@ -55,12 +55,15 @@ class StoryCirclesRow extends ConsumerWidget {
     }
 
     final ownStories = own;
+    final myAvatarUrl = (uid != null && me?.id == uid)
+        ? me?.avatarUrl
+        : ownStories?.user.avatarUrl;
     return ListView(
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.symmetric(horizontal: 16),
       children: [
         _AddStoryCircle(
-          avatarUrl: me?.avatarUrl ?? ownStories?.user.avatarUrl,
+          avatarUrl: myAvatarUrl,
           hasStory: ownStories != null && ownStories.stories.isNotEmpty,
           onAdd: () => showModalBottomSheet(
             context: context,

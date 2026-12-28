@@ -66,9 +66,14 @@ class UsersRepository {
       await _db.storage.from(AppConstants.avatarsBucket).upload(
             path, avatarFile,
             fileOptions: FileOptions(upsert: true));
-      avatarUrl = _db.storage
+      final publicUrl = _db.storage
           .from(AppConstants.avatarsBucket)
           .getPublicUrl(path);
+      // Append a version query param so CachedNetworkImage fetches the new
+      // avatar immediately even though the storage path is overwritten.
+      final separator = publicUrl.contains('?') ? '&' : '?';
+      avatarUrl =
+          '$publicUrl${separator}v=${DateTime.now().millisecondsSinceEpoch}';
     }
     final row = await _db.from('profiles').update({
       'full_name':  fullName,

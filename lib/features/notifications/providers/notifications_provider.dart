@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../data/models/notification_model.dart';
 import '../../../data/repositories/notifications_repository.dart';
+import '../../feed/providers/post_reactions_provider.dart';
 
 final notificationsRepositoryProvider =
     Provider<NotificationsRepository>((_) => NotificationsRepository());
@@ -8,8 +9,10 @@ final notificationsRepositoryProvider =
 class NotificationsNotifier
     extends AsyncNotifier<List<NotificationModel>> {
   @override
-  Future<List<NotificationModel>> build() =>
-      ref.read(notificationsRepositoryProvider).getNotifications();
+  Future<List<NotificationModel>> build() {
+    ref.watch(sessionGenerationProvider);
+    return ref.read(notificationsRepositoryProvider).getNotifications();
+  }
 
   Future<void> refresh() async {
     state = const AsyncLoading();
@@ -45,5 +48,7 @@ final notificationsProvider =
     AsyncNotifierProvider<NotificationsNotifier, List<NotificationModel>>(
         NotificationsNotifier.new);
 
-final unreadCountProvider = FutureProvider<int>((ref) =>
-    ref.read(notificationsRepositoryProvider).getUnreadCount());
+final unreadCountProvider = FutureProvider<int>((ref) {
+  ref.watch(sessionGenerationProvider);
+  return ref.read(notificationsRepositoryProvider).getUnreadCount();
+});
