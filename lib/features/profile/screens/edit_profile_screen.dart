@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/entangl_colors.dart';
 import '../providers/profile_provider.dart';
 import '../widgets/edit_profile_form.dart';
 
@@ -20,14 +20,15 @@ class EditProfileScreen extends ConsumerWidget {
       }
     });
 
+    final palette = context.palette;
     return Scaffold(
-      backgroundColor: AppColors.backgroundDark,
+      backgroundColor: palette.surface,
       appBar: AppBar(
-        backgroundColor: AppColors.backgroundDark,
+        backgroundColor: palette.surface,
         leading: IconButton(
           onPressed: () => context.pop(),
-          icon: const Icon(Icons.arrow_back_ios_new,
-              color: AppColors.onSurfaceDark, size: 20),
+          icon: Icon(Icons.arrow_back_ios_new,
+              color: palette.onSurface, size: 20),
         ),
         title: Text('Edit Profile', style: AppTextStyles.title2),
       ),

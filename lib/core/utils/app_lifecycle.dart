@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/services/push_notification_service.dart';
 import '../../data/services/supabase_service.dart';
-import '../theme/app_colors.dart';
+import '../theme/entangl_colors.dart';
 import 'session_lifecycle.dart';
 
 class AppLifecycleWrapper extends StatefulWidget {
@@ -106,24 +106,29 @@ class _AppLifecycleWrapperState extends State<AppLifecycleWrapper>
           curve: Curves.easeInOut,
           height: showBanner ? 36 : 0,
           child: showBanner
-              ? Container(
-                  color: AppColors.errorContainer,
-                  child: const Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.wifi_off_rounded,
-                          color: Colors.white, size: 14),
-                      SizedBox(width: 8),
-                      Text(
-                        'No internet connection',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                        ),
+              ? Builder(
+                  builder: (context) {
+                    final palette = context.palette;
+                    return Container(
+                      color: palette.error,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.wifi_off_rounded,
+                              color: palette.surfaceLowest, size: 14),
+                          const SizedBox(width: 8),
+                          Text(
+                            'No internet connection',
+                            style: TextStyle(
+                              color: palette.surfaceLowest,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    );
+                  },
                 )
               : const SizedBox.shrink(),
         ),

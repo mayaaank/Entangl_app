@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:timeago/timeago.dart' as timeago;
 
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/entangl_colors.dart';
 import '../../../core/utils/snackbar.dart';
@@ -31,6 +30,7 @@ class CommentsSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final palette = context.palette;
     final commentsAsync = ref.watch(commentsProvider(post.id));
     final reaction = ref.watch(postReactionByIdProvider(post.id)) ??
         PostReaction.fromPost(post);
@@ -46,7 +46,7 @@ class CommentsSheet extends ConsumerWidget {
           Text(
             'Comments',
             style: AppTextStyles.sectionTitle.copyWith(
-              color: AppColors.textPrimary,
+              color: palette.onSurface,
               fontSize: 20,
             ),
           ),
@@ -75,8 +75,8 @@ class CommentsSheet extends ConsumerWidget {
                         ? Icons.favorite_rounded
                         : Icons.favorite_border_rounded,
                     color: reaction.isLiked
-                        ? context.palette.error
-                        : AppColors.textSecondary,
+                        ? palette.error
+                        : palette.onSurfaceVariant,
                     size: 20,
                   ),
                   if (reaction.likeCount > 0) ...[
@@ -85,8 +85,8 @@ class CommentsSheet extends ConsumerWidget {
                       '${reaction.likeCount}',
                       style: TextStyle(
                         color: reaction.isLiked
-                            ? context.palette.error
-                            : AppColors.textSecondary,
+                            ? palette.error
+                            : palette.onSurfaceVariant,
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                       ),
@@ -101,8 +101,8 @@ class CommentsSheet extends ConsumerWidget {
                   .whenData(
                     (c) => Text(
                       '${c.fold(0, (n, c) => n + 1 + c.replies.length)}',
-                      style: const TextStyle(
-                        color: AppColors.textSecondary,
+                      style: TextStyle(
+                        color: palette.onSurfaceVariant,
                         fontSize: 14,
                       ),
                     ),
@@ -112,9 +112,9 @@ class CommentsSheet extends ConsumerWidget {
           const SizedBox(width: 8),
           IconButton(
             onPressed: () => Navigator.pop(context),
-            icon: const Icon(
+            icon: Icon(
               Icons.close,
-              color: AppColors.textSecondary,
+              color: palette.onSurfaceVariant,
               size: 20,
             ),
           ),
@@ -131,7 +131,7 @@ class CommentsSheet extends ConsumerWidget {
           Text(
             'No comments yet',
             style: AppTextStyles.displayMd.copyWith(
-              color: AppColors.textPrimary,
+              color: palette.onSurface,
               fontSize: 18,
             ),
           ),
@@ -139,7 +139,7 @@ class CommentsSheet extends ConsumerWidget {
           Text(
             'Be the first to share your thoughts!',
             style: AppTextStyles.bodyMedium.copyWith(
-              color: AppColors.textTertiary,
+              color: palette.outline,
             ),
           ),
         ],
@@ -148,9 +148,9 @@ class CommentsSheet extends ConsumerWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.inkMid,
+        color: palette.surfaceLowest,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        border: Border.all(color: AppColors.borderSubtle, width: 0.5),
+        border: Border.all(color: palette.outlineVariant, width: 0.5),
       ),
       child: DraggableScrollableSheet(
         initialChildSize: 0.75,
@@ -164,7 +164,7 @@ class CommentsSheet extends ConsumerWidget {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: AppColors.textMuted.withOpacity(0.2),
+                color: palette.outline.withValues(alpha: 0.3),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -229,16 +229,16 @@ class CommentsSheet extends ConsumerWidget {
                       ],
                     )
                   : commentsAsync.when(
-                      loading: () => const Center(
+                      loading: () => Center(
                         child: CircularProgressIndicator(
-                          color: AppColors.cream100,
+                          color: palette.primary,
                           strokeWidth: 2,
                         ),
                       ),
-                      error: (e, _) => const Center(
+                      error: (e, _) => Center(
                         child: Text(
                           'Could not load comments',
-                          style: TextStyle(color: AppColors.textSecondary),
+                          style: TextStyle(color: palette.onSurfaceVariant),
                         ),
                       ),
                       data: (comments) => comments.isEmpty
@@ -281,33 +281,33 @@ class CommentTile extends ConsumerWidget {
       BuildContext context, WidgetRef ref, String commentId,
       {String? parentId}) async {
     HapticFeedback.mediumImpact();
+    final palette = context.palette;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
-        backgroundColor: AppColors.inkMid,
+        backgroundColor: palette.surfaceLowest,
         shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20)),
-        title: const Text('Delete comment?',
+        title: Text('Delete comment?',
             style: TextStyle(
-                color: AppColors.textPrimary,
+                color: palette.onSurface,
                 fontWeight: FontWeight.w700)),
         content: Text(
           'This cannot be undone.',
           style: TextStyle(
-              color: AppColors.textSecondary
-                  .withOpacity(0.7)),
+              color: palette.onSurfaceVariant),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel',
+            child: Text('Cancel',
                 style: TextStyle(
-                    color: AppColors.textSecondary)),
+                    color: palette.onSurfaceVariant)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete',
-                style: TextStyle(color: AppColors.dislike)),
+            child: Text('Delete',
+                style: TextStyle(color: palette.error)),
           ),
         ],
       ),
@@ -321,6 +321,7 @@ class CommentTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final palette = context.palette;
     final isOwn  = comment.userId == SupabaseService.currentUserId;
     final time   = DateTime.tryParse(comment.createdAt);
     final input  = ref.read(commentInputProvider.notifier);
@@ -344,10 +345,10 @@ class CommentTile extends ConsumerWidget {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 12, vertical: 8),
                       decoration: BoxDecoration(
-                        color: AppColors.paperSage,
+                        color: palette.surfaceLow,
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
-                          color: AppColors.borderSubtle,
+                          color: palette.outlineVariant,
                           width: 0.5,
                         ),
                       ),
@@ -358,8 +359,8 @@ class CommentTile extends ConsumerWidget {
                           Row(children: [
                             Text(
                               comment.author?.fullName ?? 'User',
-                              style: const TextStyle(
-                                color: AppColors.textPrimary,
+                              style: TextStyle(
+                                color: palette.onSurface,
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -369,17 +370,17 @@ class CommentTile extends ConsumerWidget {
                               GestureDetector(
                                 onTap: () => _confirmDelete(
                                     context, ref, comment.id),
-                                child: const Icon(
+                                child: Icon(
                                   Icons.delete_outline_rounded,
                                   size: 15,
-                                  color: AppColors.dislike,
+                                  color: palette.error,
                                 ),
                               ),
                           ]),
                           const SizedBox(height: 3),
                           Text(comment.content,
-                              style: const TextStyle(
-                                color: AppColors.textPrimary,
+                              style: TextStyle(
+                                color: palette.onSurface,
                                 fontSize: 14,
                                 height: 1.4,
                               )),
@@ -394,8 +395,8 @@ class CommentTile extends ConsumerWidget {
                           time != null
                               ? timeago.format(time)
                               : '',
-                          style: const TextStyle(
-                            color: AppColors.textTertiary,
+                          style: TextStyle(
+                            color: palette.outline,
                             fontSize: 11,
                           ),
                         ),
@@ -406,9 +407,9 @@ class CommentTile extends ConsumerWidget {
                               comment.id,
                               comment.author?.fullName ?? 'User',
                             ),
-                            child: const Text('Reply',
+                            child: Text('Reply',
                                 style: TextStyle(
-                                  color: AppColors.cream100,
+                                  color: palette.primary,
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
                                 )),
@@ -455,6 +456,7 @@ class _ReplyTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final isOwn = reply.userId == SupabaseService.currentUserId;
     final time  = DateTime.tryParse(reply.createdAt);
     return Row(
@@ -462,7 +464,7 @@ class _ReplyTile extends StatelessWidget {
       children: [
         Icon(Icons.subdirectory_arrow_right_rounded,
             size: 14,
-            color: AppColors.textTertiary.withOpacity(0.4)),
+            color: palette.outline.withValues(alpha: 0.5)),
         const SizedBox(width: 4),
         AvatarWidget(imageUrl: reply.author?.avatarUrl, size: 26),
         const SizedBox(width: 8),
@@ -471,10 +473,10 @@ class _ReplyTile extends StatelessWidget {
             padding: const EdgeInsets.symmetric(
                 horizontal: 10, vertical: 7),
             decoration: BoxDecoration(
-              color: AppColors.paperSage,
+              color: palette.surfaceLow,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: AppColors.borderSubtle,
+                color: palette.outlineVariant,
                 width: 0.5,
               ),
             ),
@@ -483,8 +485,8 @@ class _ReplyTile extends StatelessWidget {
               children: [
                 Row(children: [
                   Text(reply.author?.fullName ?? 'User',
-                      style: const TextStyle(
-                        color: AppColors.textPrimary,
+                      style: TextStyle(
+                        color: palette.onSurface,
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
                       )),
@@ -492,23 +494,23 @@ class _ReplyTile extends StatelessWidget {
                   if (isOwn)
                     GestureDetector(
                       onTap: onDelete,
-                      child: const Icon(
+                      child: Icon(
                           Icons.delete_outline_rounded,
                           size: 12,
-                          color: AppColors.dislike),
+                          color: palette.error),
                     ),
                 ]),
                 Text(reply.content,
-                    style: const TextStyle(
-                      color: AppColors.textPrimary,
+                    style: TextStyle(
+                      color: palette.onSurface,
                       fontSize: 13,
                       height: 1.4,
                     )),
                 const SizedBox(height: 2),
                 Text(
                   time != null ? timeago.format(time) : '',
-                  style: const TextStyle(
-                    color: AppColors.textTertiary,
+                  style: TextStyle(
+                    color: palette.outline,
                     fontSize: 10,
                   ),
                 ),
@@ -548,6 +550,7 @@ class _CommentInputState extends ConsumerState<_CommentInput> {
 
   @override
   Widget build(BuildContext context) {
+    final palette       = context.palette;
     final inputState    = ref.watch(commentInputProvider);
     final inputNotifier = ref.read(commentInputProvider.notifier);
     final commentsNotifier =
@@ -558,11 +561,11 @@ class _CommentInputState extends ConsumerState<_CommentInput> {
         left: 16, right: 16, top: 12,
         bottom: MediaQuery.of(context).viewInsets.bottom + 16,
       ),
-      decoration: const BoxDecoration(
-        color: AppColors.inkMid,
+      decoration: BoxDecoration(
+        color: palette.surfaceLowest,
         border: Border(
           top: BorderSide(
-            color: AppColors.borderSubtle,
+            color: palette.outlineVariant,
             width: 0.5,
           ),
         ),
@@ -579,15 +582,15 @@ class _CommentInputState extends ConsumerState<_CommentInput> {
                 Container(
                   width: 3, height: 16,
                   decoration: BoxDecoration(
-                    color: AppColors.cream100,
+                    color: palette.primary,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
                 const SizedBox(width: 8),
                 Text(
                   'Replying to ${inputState.replyingToName}',
-                  style: const TextStyle(
-                    color: AppColors.cream100,
+                  style: TextStyle(
+                    color: palette.primary,
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                   ),
@@ -595,9 +598,9 @@ class _CommentInputState extends ConsumerState<_CommentInput> {
                 const Spacer(),
                 GestureDetector(
                   onTap: inputNotifier.clearReply,
-                  child: const Icon(Icons.close,
+                  child: Icon(Icons.close,
                       size: 14,
-                      color: AppColors.textSecondary),
+                      color: palette.onSurfaceVariant),
                 ),
               ]),
             ),
@@ -606,16 +609,16 @@ class _CommentInputState extends ConsumerState<_CommentInput> {
               child: TextField(
                 controller: _ctrl,
                 onChanged:  inputNotifier.setText,
-                cursorColor: context.palette.primary,
+                cursorColor: palette.primary,
                 style: AppTextStyles.bodyMedium.copyWith(
-                    color: context.palette.onSurface),
+                    color: palette.onSurface),
                 decoration: InputDecoration(
                   hintText: 'Add a comment...',
                   hintStyle: AppTextStyles.bodyMedium.copyWith(
-                    color: context.palette.onSurfaceVariant,
+                    color: palette.onSurfaceVariant,
                   ),
                   filled:      true,
-                  fillColor:   context.palette.surfaceLow,
+                  fillColor:   palette.surfaceLow,
                   contentPadding: const EdgeInsets.symmetric(
                       horizontal: 16, vertical: 10),
                   border: OutlineInputBorder(
@@ -640,25 +643,25 @@ class _CommentInputState extends ConsumerState<_CommentInput> {
                 width: 42, height: 42,
                 decoration: BoxDecoration(
                   color: inputState.text.trim().isEmpty
-                      ? AppColors.paperAsh
-                      : AppColors.cream100,
+                      ? palette.surfaceHigh
+                      : palette.primary,
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: AppColors.borderSubtle,
+                    color: palette.outlineVariant,
                     width: 0.5,
                   ),
                 ),
                 child: inputState.isSubmitting
-                    ? const Padding(
-                        padding: EdgeInsets.all(10),
+                    ? Padding(
+                        padding: const EdgeInsets.all(10),
                         child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: AppColors.textOnCream))
+                            color: palette.onPrimary))
                     : Icon(
                         Icons.send_rounded,
                         color: inputState.text.trim().isEmpty
-                            ? AppColors.textMuted
-                            : AppColors.textOnCream,
+                            ? palette.outline
+                            : palette.onPrimary,
                         size: 18,
                       ),
               ),

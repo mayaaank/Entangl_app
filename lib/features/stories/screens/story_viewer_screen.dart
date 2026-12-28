@@ -7,6 +7,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:timeago/timeago.dart' as timeago;
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/entangl_colors.dart';
 import '../../../data/models/story_model.dart';
 import '../../../data/services/supabase_service.dart';
 import '../../../shared/widgets/avatar_widget.dart';
@@ -278,7 +279,7 @@ class _StoryViewerScreenState
                         child: Container(
                           height: 3.5,
                           decoration: BoxDecoration(
-                            color: AppColors.cream08,
+                            color: Colors.white.withValues(alpha: 0.3),
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: FractionallySizedBox(
@@ -290,9 +291,8 @@ class _StoryViewerScreenState
                                     : 0.0,
                             child: Container(
                               decoration: BoxDecoration(
-                                color: AppColors.cream100,
+                                color: Colors.white,
                                 borderRadius: BorderRadius.circular(4),
-                                boxShadow: AppColors.shadowCard,
                               ),
                             ),
                           ),
@@ -594,14 +594,15 @@ class _OwnerMenuButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return PopupMenuButton<String>(
-      color: AppColors.inkMid,
+      color: palette.surfaceLowest,
       shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14)),
       icon: Container(
         width: 34, height: 34,
         decoration: BoxDecoration(
-          color: Colors.black.withOpacity(0.4),
+          color: Colors.black.withValues(alpha: 0.4),
           shape: BoxShape.circle,
         ),
         child: const Icon(Icons.more_vert_rounded,
@@ -612,23 +613,23 @@ class _OwnerMenuButton extends StatelessWidget {
         if (v == 'viewers') onViewers();
       },
       itemBuilder: (_) => [
-        const PopupMenuItem(
+        PopupMenuItem(
           value: 'viewers',
           child: Row(children: [
             Icon(Icons.visibility_outlined,
-                size: 18, color: AppColors.cream100),
-            SizedBox(width: 10),
-            Text('View viewers'),
+                size: 18, color: palette.primary),
+            const SizedBox(width: 10),
+            Text('View viewers', style: TextStyle(color: palette.onSurface)),
           ]),
         ),
-        const PopupMenuItem(
+        PopupMenuItem(
           value: 'delete',
           child: Row(children: [
             Icon(Icons.delete_outline_rounded,
-                size: 18, color: AppColors.dislike),
-            SizedBox(width: 10),
+                size: 18, color: palette.error),
+            const SizedBox(width: 10),
             Text('Delete story',
-                style: TextStyle(color: AppColors.dislike)),
+                style: TextStyle(color: palette.error)),
           ]),
         ),
       ],
@@ -643,11 +644,12 @@ class _ViewersSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.inkMid,
+      decoration: BoxDecoration(
+        color: palette.surfaceLowest,
         borderRadius:
-            BorderRadius.vertical(top: Radius.circular(24)),
+            const BorderRadius.vertical(top: Radius.circular(24)),
       ),
       padding: const EdgeInsets.only(bottom: 24),
       child: Column(
@@ -657,7 +659,7 @@ class _ViewersSheet extends StatelessWidget {
           Container(
             width: 36, height: 3,
             decoration: BoxDecoration(
-              color: AppColors.textMuted.withOpacity(0.4),
+              color: palette.outline.withValues(alpha: 0.4),
               borderRadius: BorderRadius.circular(2),
             ),
           ),
@@ -665,13 +667,13 @@ class _ViewersSheet extends StatelessWidget {
             padding: const EdgeInsets.symmetric(
                 horizontal: 20, vertical: 14),
             child: Row(children: [
-              const Icon(Icons.visibility_outlined,
-                  color: AppColors.cream100, size: 20),
+              Icon(Icons.visibility_outlined,
+                  color: palette.primary, size: 20),
               const SizedBox(width: 8),
               Text(
                 'Viewed by ${viewers.length}',
-                style: const TextStyle(
-                  color: AppColors.textPrimary,
+                style: TextStyle(
+                  color: palette.onSurface,
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
                 ),
@@ -684,8 +686,7 @@ class _ViewersSheet extends StatelessWidget {
               child: Text(
                 'No views yet',
                 style: TextStyle(
-                  color: AppColors.textSecondary
-                      .withOpacity(0.5),
+                  color: palette.onSurfaceVariant,
                   fontSize: 14,
                 ),
               ),
@@ -698,24 +699,22 @@ class _ViewersSheet extends StatelessWidget {
                 leading: CircleAvatar(
                   backgroundImage:
                       url != null ? NetworkImage(url) : null,
-                  backgroundColor:
-                      AppColors.inkWarm,
+                  backgroundColor: palette.surfaceHigh,
                   child: url == null
-                      ? const Icon(Icons.person,
-                          color: AppColors.textMuted)
+                      ? Icon(Icons.person, color: palette.outline)
                       : null,
                 ),
                 title: Text(
                   user.fullName as String,
-                  style: const TextStyle(
-                      color: AppColors.textPrimary,
+                  style: TextStyle(
+                      color: palette.onSurface,
                       fontWeight: FontWeight.w600,
                       fontSize: 14),
                 ),
                 subtitle: Text(
                   '@${user.username}',
-                  style: const TextStyle(
-                      color: AppColors.textSecondary,
+                  style: TextStyle(
+                      color: palette.onSurfaceVariant,
                       fontSize: 12),
                 ),
               );

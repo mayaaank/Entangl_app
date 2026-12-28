@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/entangl_colors.dart';
 import '../../../data/services/supabase_service.dart';
 import '../../../features/stories/widgets/create_story_sheet.dart';
 import '../../feed/providers/feed_provider.dart';
@@ -16,6 +16,7 @@ class CreatePostScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final palette = context.palette;
     ref.listen<CreatePostState>(createPostProvider, (_, next) {
       if (next.submitted) {
         ref.read(feedProvider.notifier).refresh();
@@ -31,7 +32,7 @@ class CreatePostScreen extends ConsumerWidget {
       if (next.error != null) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(next.error!),
-          backgroundColor: AppColors.error,
+          backgroundColor: palette.error,
           behavior: SnackBarBehavior.floating,
         ));
       }
@@ -40,9 +41,9 @@ class CreatePostScreen extends ConsumerWidget {
     final state = ref.watch(createPostProvider);
 
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      backgroundColor: palette.surface,
       appBar: AppBar(
-        backgroundColor: AppColors.surface,
+        backgroundColor: palette.surface,
         elevation: 0,
         centerTitle: true,
         leading: IconButton(
@@ -50,12 +51,12 @@ class CreatePostScreen extends ConsumerWidget {
             ref.invalidate(createPostProvider);
             context.pop();
           },
-          icon: const Icon(Icons.close_rounded, color: AppColors.onSurface),
+          icon: Icon(Icons.close_rounded, color: palette.onSurface),
         ),
         title: Text(
           'New Entanglement',
           style: AppTextStyles.title2.copyWith(
-            color: AppColors.primary,
+            color: palette.primary,
             fontStyle: FontStyle.italic,
           ),
         ),
@@ -68,9 +69,9 @@ class CreatePostScreen extends ConsumerWidget {
               isScrollControlled: true,
               builder: (_) => const CreateStorySheet(),
             ),
-            icon: const Icon(
+            icon: Icon(
               Icons.auto_awesome_rounded,
-              color: AppColors.secondary,
+              color: palette.onSurfaceVariant,
             ),
           ),
           Padding(
@@ -97,6 +98,7 @@ class _PostButtonState extends ConsumerState<_PostButton> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final canPost = widget.state.canSubmit;
     return GestureDetector(
       onTapDown: canPost ? (_) => setState(() => _pressed = true) : null,
@@ -114,24 +116,24 @@ class _PostButtonState extends ConsumerState<_PostButton> {
         ),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: canPost ? AppColors.surfaceLowest : AppColors.surfaceHigh,
+          color: canPost ? palette.surfaceLowest : palette.surfaceHigh,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: AppColors.onSurface, width: 1.5),
-          boxShadow: canPost && !_pressed ? AppColors.shadowCard : null,
+          border: Border.all(color: palette.onSurface, width: 1.5),
+          boxShadow: canPost && !_pressed ? palette.shadowCard : null,
         ),
         child: widget.state.isSubmitting
-            ? const SizedBox(
+            ? SizedBox(
                 width: 14,
                 height: 14,
                 child: CircularProgressIndicator(
                   strokeWidth: 2,
-                  color: AppColors.onSurface,
+                  color: palette.onSurface,
                 ),
               )
             : Text(
                 'Post',
                 style: AppTextStyles.labelSmall.copyWith(
-                  color: canPost ? AppColors.onSurface : AppColors.outline,
+                  color: canPost ? palette.onSurface : palette.outline,
                   letterSpacing: 0.4,
                 ),
               ),

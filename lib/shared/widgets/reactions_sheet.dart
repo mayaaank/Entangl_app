@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../core/theme/entangl_colors.dart';
 import '../../features/feed/providers/feed_provider.dart';
 import '../widgets/avatar_widget.dart';
+import 'emoji_text.dart';
 
 /// Pure UI sheet — fetches reactions via FutureProvider, no direct repo calls.
 class ReactionsSheet extends ConsumerWidget {
@@ -13,30 +14,34 @@ class ReactionsSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final palette = context.palette;
     return DefaultTabController(
       length: 2,
       child: Container(
-        decoration: const BoxDecoration(
-          color: AppColors.surfaceContainerLow,
-          borderRadius:
-              BorderRadius.vertical(top: Radius.circular(28)),
+        decoration: BoxDecoration(
+          color: palette.surfaceLowest,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             const SizedBox(height: 8),
             Container(
-              width: 40, height: 4,
+              width: 40,
+              height: 4,
               decoration: BoxDecoration(
-                color: AppColors.outlineVariant,
+                color: palette.outlineVariant,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
-            const TabBar(
-              tabs: [Tab(text: 'Likes ❤️'), Tab(text: 'Dislikes 👎')],
-              indicatorColor: AppColors.primary,
-              labelColor: AppColors.primary,
-              unselectedLabelColor: AppColors.onSurfaceVariantDark,
+            TabBar(
+              tabs: const [
+                Tab(child: EmojiText('Likes ❤️')),
+                Tab(child: EmojiText('Dislikes 👎')),
+              ],
+              indicatorColor: palette.primary,
+              labelColor: palette.primary,
+              unselectedLabelColor: palette.onSurfaceVariant,
             ),
             SizedBox(
               height: 300,
@@ -70,42 +75,37 @@ class _ReactionsTab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final palette = context.palette;
     final async = type == 'likes'
         ? ref.watch(_likesProvider(postId))
         : ref.watch(_dislikesProvider(postId));
 
     return async.when(
-      loading: () => const Center(
-          child:
-              CircularProgressIndicator(color: AppColors.primary)),
+      loading: () => Center(
+          child: CircularProgressIndicator(color: palette.primary)),
       error: (e, _) => Center(child: Text('$e')),
       data: (items) => items.isEmpty
           ? Center(
               child: Text('No $type yet',
-                  style: const TextStyle(
-                      color: AppColors.onSurfaceVariantDark)))
+                  style: TextStyle(color: palette.onSurfaceVariant)))
           : ListView.builder(
               itemCount: items.length,
               itemBuilder: (_, i) {
-                final p       = items[i]['profiles'];
-                final profile = p is List
-                    ? p.first as Map
-                    : p as Map;
+                final p = items[i]['profiles'];
+                final profile = p is List ? p.first as Map : p as Map;
                 return ListTile(
                   leading: AvatarWidget(
-                      imageUrl: profile['avatar_url'] as String?,
-                      size: 40),
+                      imageUrl: profile['avatar_url'] as String?, size: 40),
                   title: Text(
                     profile['full_name'] as String? ?? '',
                     style: AppTextStyles.labelLarge
-                        .copyWith(color: AppColors.onSurfaceDark),
+                        .copyWith(color: palette.onSurface),
                   ),
                   subtitle: Text('@${profile['username'] ?? ''}',
                       style: AppTextStyles.timestamp),
                   onTap: () {
                     Navigator.pop(context);
-                    context.push(
-                        '/profile/${profile['id']}');
+                    context.push('/profile/${profile['id']}');
                   },
                 );
               },

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../core/theme/app_colors.dart';
+import '../../core/theme/entangl_colors.dart';
 
 class TactileConnector extends StatelessWidget {
   final double height;
@@ -8,6 +8,7 @@ class TactileConnector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return SizedBox(
       height: height,
       child: Center(
@@ -16,14 +17,14 @@ class TactileConnector extends StatelessWidget {
           child: Stack(
             alignment: Alignment.center,
             children: [
-              Container(width: 1.5, color: AppColors.outline),
+              Container(width: 1.5, color: palette.outline),
               Align(
                 alignment: Alignment.topCenter,
-                child: _node(),
+                child: _node(palette),
               ),
               Align(
                 alignment: Alignment.bottomCenter,
-                child: _node(),
+                child: _node(palette),
               ),
             ],
           ),
@@ -32,14 +33,14 @@ class TactileConnector extends StatelessWidget {
     );
   }
 
-  Widget _node() {
+  Widget _node(EntanglColors palette) {
     return Container(
       width: 7,
       height: 7,
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: palette.surface,
         shape: BoxShape.circle,
-        border: Border.all(color: AppColors.outline, width: 1.5),
+        border: Border.all(color: palette.outline, width: 1.5),
       ),
     );
   }

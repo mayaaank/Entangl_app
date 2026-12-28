@@ -2,7 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/entangl_colors.dart';
 import '../../../data/models/story_model.dart';
 import '../providers/stories_provider.dart';
 
@@ -42,6 +42,7 @@ class _CreateStorySheetState
     final bytes = await picked.length();
     if (bytes > _maxBytes) {
       if (mounted) {
+        final palette = context.palette;
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
           ..showSnackBar(SnackBar(
@@ -58,7 +59,7 @@ class _CreateStorySheetState
                 ),
               ),
             ]),
-            backgroundColor: AppColors.dislike,
+            backgroundColor: palette.error,
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12)),
@@ -79,6 +80,7 @@ class _CreateStorySheetState
 
   @override
   Widget build(BuildContext context) {
+    final palette  = context.palette;
     final state    = ref.watch(createStoryProvider);
     final notifier = ref.read(createStoryProvider.notifier);
 
@@ -109,7 +111,7 @@ class _CreateStorySheetState
           ..showSnackBar(SnackBar(
             content: Text(next.error!,
                 style: const TextStyle(color: Colors.white)),
-            backgroundColor: AppColors.dislike,
+            backgroundColor: palette.error,
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12)),
@@ -123,9 +125,9 @@ class _CreateStorySheetState
         bottom: MediaQuery.of(context).viewInsets.bottom + 24,
         top: 8, left: 24, right: 24,
       ),
-      decoration: const BoxDecoration(
-        color: AppColors.inkMid,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      decoration: BoxDecoration(
+        color: palette.surfaceLowest,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -135,15 +137,15 @@ class _CreateStorySheetState
             child: Container(
               width: 36, height: 3,
               decoration: BoxDecoration(
-                color: AppColors.textMuted.withOpacity(0.4),
+                color: palette.outline.withValues(alpha: 0.4),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
           ),
           const SizedBox(height: 20),
-          const Text('Add to Story',
+          Text('Add to Story',
               style: TextStyle(
-                color: AppColors.textPrimary,
+                color: palette.onSurface,
                 fontSize: 20,
                 fontWeight: FontWeight.w800,
               )),
@@ -151,7 +153,7 @@ class _CreateStorySheetState
           Text(
             'Disappears after 24 hours · Max 50 MB',
             style: TextStyle(
-              color: AppColors.textSecondary.withOpacity(0.6),
+              color: palette.onSurfaceVariant,
               fontSize: 13,
             ),
           ),
@@ -165,7 +167,7 @@ class _CreateStorySheetState
               margin: const EdgeInsets.only(bottom: 20),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(16),
-                color: AppColors.inkWarm,
+                color: palette.surfaceHigh,
                 image: _type == StoryMediaType.image
                     ? DecorationImage(
                         image: FileImage(_file!),
@@ -177,14 +179,13 @@ class _CreateStorySheetState
                   ? Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(Icons.videocam_rounded,
-                            color: AppColors.cream100, size: 48),
+                        Icon(Icons.videocam_rounded,
+                            color: palette.primary, size: 48),
                         const SizedBox(height: 8),
                         Text(
                           _file!.path.split('/').last,
                           style: TextStyle(
-                            color: AppColors.textSecondary
-                                .withOpacity(0.6),
+                            color: palette.onSurfaceVariant,
                             fontSize: 12,
                           ),
                           maxLines: 1,
@@ -231,13 +232,13 @@ class _CreateStorySheetState
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     decoration: BoxDecoration(
-                      color: AppColors.inkWarm,
+                      color: palette.surfaceHigh,
                       borderRadius: BorderRadius.circular(14),
                     ),
-                    child: const Center(
+                    child: Center(
                       child: Text('Change',
                           style: TextStyle(
-                            color: AppColors.textPrimary,
+                            color: palette.onSurface,
                             fontWeight: FontWeight.w600,
                           )),
                     ),
@@ -257,25 +258,25 @@ class _CreateStorySheetState
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     decoration: BoxDecoration(
-                      color: AppColors.cream100,
+                      color: palette.primary,
                       borderRadius: BorderRadius.circular(14),
-                      boxShadow: AppColors.shadowCard,
+                      boxShadow: palette.shadowCard,
                     ),
                     child: Center(
                       child: state.isUploading
-                          ? const SizedBox(
+                          ? SizedBox(
                               width: 20, height: 20,
                               child: CircularProgressIndicator(
-                                  strokeWidth: 2, color: AppColors.textOnCream))
-                          : const Row(
+                                  strokeWidth: 2, color: palette.onPrimary))
+                          : Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(Icons.auto_awesome,
-                                    color: AppColors.textOnCream, size: 16),
-                                SizedBox(width: 6),
+                                    color: palette.onPrimary, size: 16),
+                                const SizedBox(width: 6),
                                 Text('Share Story',
                                     style: TextStyle(
-                                      color: AppColors.textOnCream,
+                                      color: palette.onPrimary,
                                       fontWeight: FontWeight.w700,
                                     )),
                               ],
@@ -306,24 +307,25 @@ class _PickOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return GestureDetector(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 20),
         decoration: BoxDecoration(
-          color: AppColors.inkWarm,
+          color: palette.surfaceHigh,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-              color: AppColors.borderSubtle),
+              color: palette.outlineVariant),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, color: AppColors.cream100, size: 28),
+            Icon(icon, color: palette.primary, size: 28),
             const SizedBox(height: 6),
             Text(label,
-                style: const TextStyle(
-                  color: AppColors.textPrimary,
+                style: TextStyle(
+                  color: palette.onSurface,
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                 )),

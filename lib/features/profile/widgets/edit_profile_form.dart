@@ -2,7 +2,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/entangl_colors.dart';
 import '../../../shared/widgets/avatar_widget.dart';
@@ -58,9 +57,10 @@ class _EditProfileFormState extends ConsumerState<EditProfileForm> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     if (!_loaded) {
-      return const Center(
-          child: CircularProgressIndicator(color: AppColors.cream100));
+      return Center(
+          child: CircularProgressIndicator(color: palette.primary));
     }
 
     final state    = ref.watch(editProfileProvider);
@@ -88,12 +88,12 @@ class _EditProfileFormState extends ConsumerState<EditProfileForm> {
                     onTap: _pickAvatar,
                     child: Container(
                       padding: const EdgeInsets.all(8),
-                      decoration: const BoxDecoration(
-                        color: AppColors.cream100,
+                      decoration: BoxDecoration(
+                        color: palette.primary,
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(Icons.camera_alt,
-                          color: AppColors.textOnCream, size: 16),
+                      child: Icon(Icons.camera_alt,
+                          color: palette.onPrimary, size: 16),
                     ),
                   ),
                 ),

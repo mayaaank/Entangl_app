@@ -1,22 +1,23 @@
 import 'package:flutter/material.dart';
-import '../theme/app_colors.dart';
+import '../theme/entangl_colors.dart';
 
 void showErrorSnackBar(BuildContext context, String message) {
+  final palette = context.palette;
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
         content: Row(children: [
-          const Icon(Icons.error_outline_rounded,
-              color: Colors.white, size: 18),
+          Icon(Icons.error_outline_rounded,
+              color: palette.surfaceLowest, size: 18),
           const SizedBox(width: 10),
           Expanded(
             child: Text(message,
-                style: const TextStyle(
-                    color: Colors.white, fontSize: 14)),
+                style: TextStyle(
+                    color: palette.surfaceLowest, fontSize: 14)),
           ),
         ]),
-        backgroundColor: AppColors.errorContainer,
+        backgroundColor: palette.error,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12)),

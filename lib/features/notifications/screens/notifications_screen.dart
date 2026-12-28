@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_animate/flutter_animate.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/theme/entangl_colors.dart';
 import '../../../shared/widgets/connect_app_bar.dart';
 import '../../../shared/widgets/mascot_widgets.dart';
 import '../models/notification_route_payload.dart';
@@ -16,23 +16,25 @@ class NotificationsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final palette = context.palette;
     final notifsAsync = ref.watch(notificationsProvider);
     final notifier = ref.read(notificationsProvider.notifier);
 
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      backgroundColor: palette.surface,
       appBar: ConnectAppBar(
         leading: IconButton(
           onPressed: () => context.pop(),
-          icon: const Icon(Icons.arrow_back_ios_new, color: AppColors.textPrimary, size: 20),
+          icon: Icon(Icons.arrow_back_ios_new,
+              color: palette.onSurface, size: 20),
         ),
         title: 'Notifications',
         trailing: TextButton(
           onPressed: notifier.markAllRead,
-          child: const Text(
+          child: Text(
             'Mark all read',
             style: TextStyle(
-              color: AppColors.primary,
+              color: palette.primary,
               fontWeight: FontWeight.w600,
               fontSize: 13,
             ),
@@ -40,11 +42,11 @@ class NotificationsScreen extends ConsumerWidget {
         ),
       ),
       body: notifsAsync.when(
-        loading: () => const Center(
-          child: CircularProgressIndicator(color: AppColors.cream100),
+        loading: () => Center(
+          child: CircularProgressIndicator(color: palette.primary),
         ),
         error: (e, _) => Center(
-          child: Text('$e', style: const TextStyle(color: AppColors.textPrimary)),
+          child: Text('$e', style: TextStyle(color: palette.onSurface)),
         ),
         data: (notifs) => notifs.isEmpty
             ? Center(
@@ -61,7 +63,7 @@ class NotificationsScreen extends ConsumerWidget {
                       Text(
                         "You're all caught up",
                         style: AppTextStyles.displayMd.copyWith(
-                          color: AppColors.textPrimary,
+                          color: palette.onSurface,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -69,7 +71,7 @@ class NotificationsScreen extends ConsumerWidget {
                         "No new activity to show right now.",
                         textAlign: TextAlign.center,
                         style: AppTextStyles.bodyMedium.copyWith(
-                          color: AppColors.textTertiary,
+                          color: palette.outline,
                         ),
                       ),
                     ],

@@ -81,14 +81,19 @@ class _GradientButtonState extends State<GradientButton> {
                 ),
               )
             else
-              Text(
-                widget.label,
-                style: AppTextStyles.buttonLarge.copyWith(
-                  color: disabled
-                      ? palette.outline
-                      : filled
-                          ? palette.onPrimary
-                          : palette.onSurface,
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    widget.label,
+                    style: AppTextStyles.buttonLarge.copyWith(
+                      color: disabled
+                          ? palette.outline
+                          : filled
+                              ? palette.onPrimary
+                              : palette.onSurface,
+                    ),
+                  ),
                 ),
               ),
             if (widget.trailingIcon != null && !widget.isLoading) ...[

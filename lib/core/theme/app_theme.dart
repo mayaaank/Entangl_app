@@ -210,7 +210,7 @@ class AppTheme {
       snackBarTheme: SnackBarThemeData(
         backgroundColor: isDark ? palette.surfaceHigh : AppColors.inverseSurface,
         contentTextStyle: AppTextStyles.bodyMedium.copyWith(
-          color: palette.onSurface,
+          color: isDark ? palette.onSurface : AppColors.inverseOnSurface,
         ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         behavior: SnackBarBehavior.floating,

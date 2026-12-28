@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/router/app_router.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/entangl_colors.dart';
 import '../../../core/utils/auth_errors.dart';
@@ -104,7 +103,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               child: Text(message,
                   style: const TextStyle(color: Colors.white))),
         ]),
-        backgroundColor: AppColors.dislike,
+        backgroundColor: context.palette.error,
         behavior: SnackBarBehavior.floating,
       ));
   }
@@ -133,7 +132,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               height: 400,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: AppColors.cream100.withOpacity(0.02),
+                color: palette.primary.withValues(alpha: 0.03),
               ),
             ),
           ),
@@ -196,7 +195,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         color: palette.onSurface,
                         width: 1.5,
                       ),
-                      boxShadow: AppColors.shadowCard,
+                      boxShadow: palette.shadowCard,
                     ),
                     child: Form(
                       key: _formKey,
