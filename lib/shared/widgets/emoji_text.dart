@@ -20,7 +20,7 @@ class EmojiText extends StatelessWidget {
   });
 
   static final _emoji = RegExp(
-    r'(?:\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*)',
+    r'\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20E3',
     unicode: true,
   );
 
@@ -38,19 +38,23 @@ class EmojiText extends StatelessWidget {
     }
 
     final spans = <InlineSpan>[];
-    var cursor = 0;
-    for (final match in _emoji.allMatches(text)) {
-      if (match.start > cursor) {
-        spans.add(TextSpan(text: text.substring(cursor, match.start)));
+    var plain = StringBuffer();
+    final emojiStyle = AppTextStyles.emojiOnly(size: base.fontSize ?? 16)
+        .copyWith(height: base.height);
+    for (final grapheme in text.characters) {
+      if (!_emoji.hasMatch(grapheme) || grapheme.contains('\uFE0E')) {
+        plain.write(grapheme);
+        continue;
       }
-      spans.add(TextSpan(
-        text: match.group(0),
-        style: AppTextStyles.emojiOnly(size: base.fontSize ?? 16),
-      ));
-      cursor = match.end;
+      if (plain.isNotEmpty) {
+        spans.add(TextSpan(text: plain.toString()));
+        plain = StringBuffer();
+      }
+      // Keep modifiers, joiners, flags, and keycaps in the same shaped run.
+      spans.add(TextSpan(text: grapheme, style: emojiStyle));
     }
-    if (cursor < text.length) {
-      spans.add(TextSpan(text: text.substring(cursor)));
+    if (plain.isNotEmpty) {
+      spans.add(TextSpan(text: plain.toString()));
     }
 
     return Text.rich(

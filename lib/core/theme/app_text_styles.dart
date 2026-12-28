@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -10,19 +11,31 @@ class AppTextStyles {
 
   static const String displayFamily = 'Comico';
 
-  static const List<String> emojiFallback = [
-    'Apple Color Emoji',
-    'Noto Color Emoji',
-    'Segoe UI Emoji',
-  ];
+  static List<String> get emojiFallback => switch (defaultTargetPlatform) {
+        TargetPlatform.iOS || TargetPlatform.macOS => const [
+            'Apple Color Emoji',
+            'Noto Color Emoji',
+            'Segoe UI Emoji',
+          ],
+        TargetPlatform.windows => const [
+            'Segoe UI Emoji',
+            'Noto Color Emoji',
+            'Apple Color Emoji',
+          ],
+        _ => const ['Noto Color Emoji', 'Apple Color Emoji', 'Segoe UI Emoji'],
+      };
 
-  static TextStyle emojiOnly({double size = 22}) => const TextStyle(
-        fontFamily: 'Apple Color Emoji',
-        fontFamilyFallback: [
-          'Noto Color Emoji',
-          'Segoe UI Emoji',
-        ],
-      ).copyWith(fontSize: size, height: 1.1);
+  static TextStyle emojiOnly({double size = 22}) {
+    final fonts = emojiFallback;
+    return TextStyle(
+      fontFamily: fonts.first,
+      fontFamilyFallback: fonts.sublist(1),
+      fontSize: size,
+      height: 1.1,
+      fontWeight: FontWeight.normal,
+      fontStyle: FontStyle.normal,
+    );
+  }
 
   static TextStyle _display({
     required double size,
