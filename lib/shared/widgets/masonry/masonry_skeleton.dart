@@ -12,27 +12,25 @@ class MasonrySkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    return LayoutBuilder(
+    return SliverLayoutBuilder(
       builder: (context, constraints) {
-        final columns = config.columnsForWidth(constraints.maxWidth);
-        final cardWidth = config.cardWidth(constraints.maxWidth);
-        return MasonryGridView.count(
-          physics: const NeverScrollableScrollPhysics(),
+        final columns = config.columnsForWidth(constraints.crossAxisExtent);
+        final cardWidth = config.cardWidth(constraints.crossAxisExtent);
+        return SliverPadding(
           padding: EdgeInsets.fromLTRB(config.padding, 12, config.padding, 24),
-          crossAxisCount: columns,
-          mainAxisSpacing: config.gap,
-          crossAxisSpacing: config.gap,
-          itemCount: _ratios.length,
-          itemBuilder: (_, i) {
-            final h = cardWidth / _ratios[i];
-            return Container(
-              height: h,
+          sliver: SliverMasonryGrid.count(
+            crossAxisCount: columns,
+            mainAxisSpacing: config.gap,
+            crossAxisSpacing: config.gap,
+            childCount: _ratios.length,
+            itemBuilder: (_, i) => Container(
+              height: cardWidth / _ratios[i],
               decoration: BoxDecoration(
                 color: palette.surfaceHigh,
                 borderRadius: BorderRadius.circular(config.cardRadius),
               ),
-            );
-          },
+            ),
+          ),
         );
       },
     );

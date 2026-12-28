@@ -7,13 +7,11 @@ import 'text_scrap.dart';
 /// Maps [ScrapContent] to a widget. The only exhaustive content switch in UI.
 class ScrapContentView extends StatelessWidget {
   final ScrapContent content;
-  final double width;
   final bool liked;
 
   const ScrapContentView({
     super.key,
     required this.content,
-    required this.width,
     this.liked = false,
   });
 
@@ -24,10 +22,7 @@ class ScrapContentView extends StatelessWidget {
           content: photo,
           liked: liked,
         ),
-      TextContent text => TextScrap(
-          content: text,
-          width: width,
-        ),
+      TextContent text => TextScrap(content: text),
       CollageContent collage => CollageScrap(content: collage),
     };
   }

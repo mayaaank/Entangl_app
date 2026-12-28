@@ -13,7 +13,9 @@ class MasonryFeed<T> extends StatefulWidget {
   final VoidCallback? onPrefetch;
   final Future<void> Function()? onRefresh;
   final EdgeInsets? padding;
-  final Widget? empty;
+  final Key? scrollKey;
+  final List<Widget> leadingSlivers;
+  final Widget? emptySliver;
   final Widget? footer;
 
   const MasonryFeed({
@@ -25,7 +27,9 @@ class MasonryFeed<T> extends StatefulWidget {
     this.onPrefetch,
     this.onRefresh,
     this.padding,
-    this.empty,
+    this.scrollKey,
+    this.leadingSlivers = const [],
+    this.emptySliver,
     this.footer,
   });
 
@@ -63,12 +67,6 @@ class _MasonryFeedState<T> extends State<MasonryFeed<T>> {
     final items = widget.items;
     final itemBuilder = widget.itemBuilder;
     final onRefresh = widget.onRefresh;
-    if (items.isEmpty) {
-      final blank = widget.empty ?? const SizedBox.shrink();
-      if (onRefresh == null) return blank;
-      return RefreshIndicator(onRefresh: onRefresh, child: blank);
-    }
-
     return LayoutBuilder(
       builder: (context, constraints) {
         final config = widget.config;
@@ -86,18 +84,30 @@ class _MasonryFeedState<T> extends State<MasonryFeed<T>> {
 
         Widget grid = NotificationListener<ScrollNotification>(
           onNotification: _onScroll,
-          child: MasonryGridView.count(
+          child: CustomScrollView(
+            key: widget.scrollKey,
+            primary: false,
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: insets,
-            crossAxisCount: columns,
-            mainAxisSpacing: config.gap,
-            crossAxisSpacing: config.gap,
             cacheExtent: 800,
-            itemCount: items.length + (footer != null ? 1 : 0),
-            itemBuilder: (context, index) {
-              if (footer != null && index == items.length) return footer;
-              return itemBuilder(context, items[index], cardWidth);
-            },
+            slivers: [
+              ...widget.leadingSlivers,
+              if (items.isEmpty)
+                widget.emptySliver ?? const SliverToBoxAdapter()
+              else
+                SliverPadding(
+                  padding: insets.copyWith(bottom: 0),
+                  sliver: SliverMasonryGrid.count(
+                    crossAxisCount: columns,
+                    mainAxisSpacing: config.gap,
+                    crossAxisSpacing: config.gap,
+                    childCount: items.length,
+                    itemBuilder: (context, index) =>
+                        itemBuilder(context, items[index], cardWidth),
+                  ),
+                ),
+              if (footer != null) SliverToBoxAdapter(child: footer),
+              SliverToBoxAdapter(child: SizedBox(height: insets.bottom)),
+            ],
           ),
         );
 

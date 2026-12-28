@@ -1,4 +1,4 @@
-/// Estimated scrap height for text. One rule for masonry and TextScrap.
+/// Estimated height for text scraps when a layout needs an estimate.
 ///
 /// Uses character-count estimation so the domain layer stays Flutter-free.
 class TextLayoutCalculator {

@@ -122,7 +122,17 @@ class _PhotoScrapState extends State<PhotoScrap> {
             const Positioned(
               right: 8,
               bottom: 8,
-              child: Icon(Icons.favorite_rounded, size: 16),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Colors.black87,
+                  shape: BoxShape.circle,
+                ),
+                child: Padding(
+                  padding: EdgeInsets.all(5),
+                  child: Icon(Icons.favorite_rounded,
+                      color: Colors.white, size: 16),
+                ),
+              ),
             ),
         ],
       ),

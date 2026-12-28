@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/router/app_router.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/entangl_colors.dart';
 import '../../../data/services/supabase_service.dart';
@@ -71,21 +70,24 @@ class _ProfileScaffoldState extends ConsumerState<_ProfileScaffold>
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final statsAsync = ref.watch(profileStatsProvider(widget.userId));
 
     ref.listen(profileStatsProvider(widget.userId), (_, next) {
       next.whenData((stats) {
         if (!widget.isOwn && stats != null) {
-          ref.read(followProvider.notifier).init(stats.isFollowing, widget.userId);
+          ref
+              .read(followProvider.notifier)
+              .init(stats.isFollowing, widget.userId);
         }
       });
     });
 
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      backgroundColor: palette.surface,
       extendBody: true,
       appBar: AppBar(
-        backgroundColor: AppColors.surface,
+        backgroundColor: palette.surface,
         elevation: 0,
         centerTitle: true,
         leading: widget.isOwn
@@ -106,9 +108,9 @@ class _ProfileScaffoldState extends ConsumerState<_ProfileScaffold>
         ],
       ),
       body: statsAsync.when(
-        loading: () => const Center(
+        loading: () => Center(
           child: CircularProgressIndicator(
-            color: AppColors.primary,
+            color: palette.primary,
             strokeWidth: 2,
           ),
         ),
@@ -126,51 +128,62 @@ class _ProfileScaffoldState extends ConsumerState<_ProfileScaffold>
           if (stats == null) {
             return const Center(child: Text('Profile not found'));
           }
-          return NestedScrollView(
-            headerSliverBuilder: (_, __) => [
-              SliverToBoxAdapter(
-                child: ProfileHeader(
-                  stats: stats,
-                  isOwn: widget.isOwn,
-                  onLogout: () async {
-                    await ref.read(authNotifierProvider.notifier).signOut();
-                    if (context.mounted) context.go(AppRoutes.login);
-                  },
-                  onEditProfile: () => context.push(AppRoutes.editProfile),
-                  onFollowTap: widget.isOwn
-                      ? null
-                      : () => ref.read(followProvider.notifier).toggle(),
-                ),
+          final header = <Widget>[
+            SliverToBoxAdapter(
+              child: ProfileHeader(
+                stats: stats,
+                isOwn: widget.isOwn,
+                onLogout: () async {
+                  await ref.read(authNotifierProvider.notifier).signOut();
+                  if (context.mounted) context.go(AppRoutes.login);
+                },
+                onEditProfile: () => context.push(AppRoutes.editProfile),
+                onFollowTap: widget.isOwn
+                    ? null
+                    : () => ref.read(followProvider.notifier).toggle(),
               ),
-              const SliverToBoxAdapter(child: TactileConnector(height: 32)),
-              SliverPersistentHeader(
-                pinned: true,
-                delegate: _PinnedTabBar(
-                  TabBar(
-                    controller: _tabs,
-                    indicatorColor: AppColors.primary,
-                    indicatorWeight: 2,
-                    labelColor: AppColors.onSurface,
-                    unselectedLabelColor: AppColors.outline,
-                    labelStyle: AppTextStyles.labelLarge,
-                    unselectedLabelStyle: AppTextStyles.bodyMedium,
-                    tabs: const [
-                      Tab(text: 'Recent Scraps'),
-                      Tab(text: 'Followers'),
-                      Tab(text: 'Following'),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-            body: TabBarView(
-              controller: _tabs,
-              children: [
-                _PostsTab(userId: widget.userId, isOwn: widget.isOwn),
-                FollowList(userId: widget.userId, type: 'followers'),
-                FollowList(userId: widget.userId, type: 'following'),
-              ],
             ),
+            const SliverToBoxAdapter(child: TactileConnector(height: 32)),
+            SliverPersistentHeader(
+              pinned: true,
+              delegate: _PinnedTabBar(
+                backgroundColor: palette.surface,
+                tabBar: TabBar(
+                  controller: _tabs,
+                  indicatorColor: palette.primary,
+                  indicatorWeight: 2,
+                  labelColor: palette.onSurface,
+                  unselectedLabelColor: palette.outline,
+                  labelStyle: AppTextStyles.labelLarge,
+                  unselectedLabelStyle: AppTextStyles.bodyMedium,
+                  tabs: const [
+                    Tab(text: 'Recent Scraps'),
+                    Tab(text: 'Followers'),
+                    Tab(text: 'Following'),
+                  ],
+                ),
+              ),
+            ),
+          ];
+          return TabBarView(
+            controller: _tabs,
+            children: [
+              _PostsTab(
+                userId: widget.userId,
+                isOwn: widget.isOwn,
+                header: header,
+              ),
+              FollowList(
+                userId: widget.userId,
+                type: 'followers',
+                header: header,
+              ),
+              FollowList(
+                userId: widget.userId,
+                type: 'following',
+                header: header,
+              ),
+            ].map(_ProfileTab.new).toList(),
           );
         },
       ),
@@ -196,103 +209,135 @@ class _ProfileScaffoldState extends ConsumerState<_ProfileScaffold>
   }
 }
 
+class _ProfileTab extends StatefulWidget {
+  final Widget child;
+
+  const _ProfileTab(this.child);
+
+  @override
+  State<_ProfileTab> createState() => _ProfileTabState();
+}
+
+class _ProfileTabState extends State<_ProfileTab>
+    with AutomaticKeepAliveClientMixin<_ProfileTab> {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
+  }
+}
+
 class _PostsTab extends ConsumerWidget {
   final String userId;
   final bool isOwn;
-  const _PostsTab({required this.userId, required this.isOwn});
+  final List<Widget> header;
+  const _PostsTab({
+    required this.userId,
+    required this.isOwn,
+    required this.header,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scrapsAsync = ref.watch(scrapsProvider(userId));
     final palette = context.palette;
 
-    return scrapsAsync.when(
-      loading: () => const MasonrySkeleton(),
-      error: (_, __) => Center(
-        child: Text(
-          'Could not load scraps',
-          style: AppTextStyles.bodyMedium.copyWith(color: palette.outline),
+    final page = scrapsAsync.when(
+      loading: () => null,
+      error: (_, __) => null,
+      data: (page) => page,
+    );
+    return MasonryFeed(
+      scrollKey: PageStorageKey('profile-$userId-scraps'),
+      leadingSlivers: header,
+      items: page?.items ?? const [],
+      hasMore: page?.hasMore ?? false,
+      onPrefetch: () => ref.read(scrapsProvider(userId).notifier).loadMore(),
+      onRefresh: () => ref.read(scrapsProvider(userId).notifier).refresh(),
+      itemBuilder: (context, scrap, cardWidth) =>
+          ScrapCard(scrap: scrap, cardWidth: cardWidth),
+      footer: page?.loadingMore == true
+          ? Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: Center(
+                child: SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: palette.primary,
+                  ),
+                ),
+              ),
+            )
+          : null,
+      emptySliver: scrapsAsync.when(
+        loading: () => const MasonrySkeleton(),
+        error: (_, __) => SliverFillRemaining(
+          hasScrollBody: false,
+          child: Center(
+            child: Text(
+              'Could not load scraps',
+              style: AppTextStyles.bodyMedium.copyWith(color: palette.outline),
+            ),
+          ),
         ),
+        data: (_) => SliverToBoxAdapter(
+            child: Column(children: [
+          const SizedBox(height: 72),
+          const GhostMascot(
+            expression: GhostExpression.floating,
+            size: 72,
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'Your space is empty.',
+            textAlign: TextAlign.center,
+            style: AppTextStyles.title2,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            isOwn ? 'Create your first scrap.' : 'Nothing tangled here yet.',
+            textAlign: TextAlign.center,
+            style: AppTextStyles.bodyMedium.copyWith(
+              color: palette.onSurfaceVariant,
+            ),
+          ),
+          if (isOwn) ...[
+            const SizedBox(height: 20),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 72),
+              child: GradientButton(
+                label: 'Create scrap',
+                onTap: () => context.push(AppRoutes.createPost),
+              ),
+            ),
+          ],
+        ])),
       ),
-      data: (page) {
-        return MasonryFeed(
-          items: page.items,
-          hasMore: page.hasMore,
-          onPrefetch: () =>
-              ref.read(scrapsProvider(userId).notifier).loadMore(),
-          onRefresh: () =>
-              ref.read(scrapsProvider(userId).notifier).refresh(),
-          itemBuilder: (context, scrap, cardWidth) => ScrapCard(
-            scrap: scrap,
-            cardWidth: cardWidth,
-          ),
-          footer: page.loadingMore
-              ? Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  child: Center(
-                    child: SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: palette.primary,
-                      ),
-                    ),
-                  ),
-                )
-              : null,
-          empty: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            children: [
-              const SizedBox(height: 72),
-              const GhostMascot(
-                expression: GhostExpression.floating,
-                size: 72,
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Your space is empty.',
-                textAlign: TextAlign.center,
-                style: AppTextStyles.title2,
-              ),
-              const SizedBox(height: 6),
-              Text(
-                isOwn
-                    ? 'Create your first scrap.'
-                    : 'Nothing tangled here yet.',
-                textAlign: TextAlign.center,
-                style: AppTextStyles.bodyMedium.copyWith(
-                  color: palette.onSurfaceVariant,
-                ),
-              ),
-              if (isOwn) ...[
-                const SizedBox(height: 20),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 72),
-                  child: GradientButton(
-                    label: 'Create scrap',
-                    onTap: () => context.push(AppRoutes.createPost),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        );
-      },
     );
   }
 }
 
 class _PinnedTabBar extends SliverPersistentHeaderDelegate {
   final TabBar tabBar;
-  const _PinnedTabBar(this.tabBar);
+  final Color backgroundColor;
+  const _PinnedTabBar({
+    required this.tabBar,
+    required this.backgroundColor,
+  });
   @override
-  Widget build(_, __, ___) =>
-      Container(color: AppColors.surface, child: tabBar);
+  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) =>
+      Container(color: backgroundColor, child: tabBar);
   @override
   double get maxExtent => tabBar.preferredSize.height;
   @override
   double get minExtent => tabBar.preferredSize.height;
   @override
-  bool shouldRebuild(_) => false;
+  bool shouldRebuild(covariant _PinnedTabBar oldDelegate) =>
+      oldDelegate.backgroundColor != backgroundColor ||
+      oldDelegate.tabBar != tabBar;
 }

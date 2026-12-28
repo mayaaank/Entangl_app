@@ -32,7 +32,6 @@ class ScrapCard extends ConsumerWidget {
 
     final content = ScrapContentView(
       content: scrap.content,
-      width: cardWidth,
       liked: reaction.isLiked,
     );
 

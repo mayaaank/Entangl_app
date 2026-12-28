@@ -75,6 +75,14 @@ void main() {
               return MasonryFeed(
                 items: page.items,
                 hasMore: page.hasMore,
+                footer: page.loadingMore
+                    ? const Center(
+                        child: SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(),
+                        ),
+                      )
+                    : null,
                 onPrefetch: () {
                   prefetchCalls++;
                   ref.read(provider.notifier).loadMore();
@@ -106,6 +114,14 @@ void main() {
     _nearBottom(tileContext!);
     await tester.pump();
     expect(repository.offsets, [0, _pageSize]);
+    final spinner = find.byType(CircularProgressIndicator);
+    final position =
+        tester.state<ScrollableState>(find.byType(Scrollable)).position;
+    position.jumpTo(position.maxScrollExtent);
+    await tester.pump();
+    expect(spinner, findsOneWidget);
+    expect(tester.getCenter(spinner).dx,
+        tester.getCenter(find.byType(CustomScrollView)).dx);
 
     repository.nextPage
         .complete(List.generate(3, (i) => _scrap(_pageSize + i)));
