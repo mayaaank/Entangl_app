@@ -7,6 +7,18 @@ import '../services/supabase_service.dart';
 /// User closed the in-app Google account picker.
 class GoogleSignInCancelled implements Exception {}
 
+/// Query params for [AuthRepository.signInWithGoogle].
+///
+/// `prompt=select_account` is forwarded by Supabase Auth onto Google's
+/// authorize URL. The PKCE code exchange then issues a new session. Its
+/// access token carries `amr: [{method: oauth, timestamp: <unix seconds>}]`,
+/// which is the evidence `delete-own-account` requires. Refreshing the
+/// previous session does not move that timestamp.
+Map<String, String>? googleOAuthQueryParams({required bool selectAccount}) {
+  if (!selectAccount) return null;
+  return const {'prompt': 'select_account'};
+}
+
 class AuthRepository {
   final _client = SupabaseService.client;
 
@@ -40,10 +52,11 @@ class AuthRepository {
   /// Google on Android. We build the URL ourselves and present it with
   /// ASWebAuthenticationSession / Chrome Auth Tab so the sheet closes
   /// and control returns to the app.
-  Future<void> signInWithGoogle() async {
+  Future<void> signInWithGoogle({bool selectAccount = false}) async {
     final res = await _client.auth.getOAuthSignInUrl(
       provider: OAuthProvider.google,
       redirectTo: AppConstants.oauthRedirectTo,
+      queryParams: googleOAuthQueryParams(selectAccount: selectAccount),
     );
 
     late final String callback;
@@ -86,6 +99,28 @@ class AuthRepository {
 
   String? get currentEmail => _client.auth.currentUser?.email;
 
+  /// True when the signed-in user has an email/password identity.
+  bool get hasEmailPasswordIdentity {
+    final user = _client.auth.currentUser;
+    if (user == null) return false;
+    final identities = user.identities;
+    if (identities != null && identities.isNotEmpty) {
+      return identities.any((i) => i.provider == 'email');
+    }
+    return user.appMetadata['provider'] == 'email';
+  }
+
+  /// True when the signed-in user is linked to Google OAuth.
+  bool get hasGoogleIdentity {
+    final user = _client.auth.currentUser;
+    if (user == null) return false;
+    final identities = user.identities;
+    if (identities != null && identities.isNotEmpty) {
+      return identities.any((i) => i.provider == 'google');
+    }
+    return user.appMetadata['provider'] == 'google';
+  }
+
   Future<void> changePassword({
     required String currentPassword,
     required String newPassword,
@@ -104,19 +139,81 @@ class AuthRepository {
   Future<void> signOutOtherSessions() =>
       _client.auth.signOut(scope: SignOutScope.others);
 
-  /// Removes this user's scraps, then signs out.
-  /// Full auth-user deletion needs a privileged backend function.
-  Future<void> deleteAccount({required String password}) async {
+  /// Deletes the caller's account via the `delete-own-account` Edge Function.
+  /// - Email/password accounts send `{ password }` for server-side verification.
+  /// - Google OAuth-only accounts re-authenticate with `prompt=select_account`
+  ///   first. The access token sent to the server is the session from that
+  ///   new grant, and deletion aborts if the user picks a different account.
+  /// Clears the local session only after the server returns 2xx.
+  Future<void> deleteAccount({String password = ''}) async {
     final user = _client.auth.currentUser;
-    final email = user?.email;
-    if (user == null || email == null || email.isEmpty) {
-      throw Exception('No email on this account.');
+    if (user == null) {
+      throw Exception('You are not signed in.');
     }
-    await _client.auth.signInWithPassword(email: email, password: password);
-    await _client.from('posts').delete().eq('user_id', user.id);
+    final originalUserId = user.id;
+    final isEmailPassword = hasEmailPasswordIdentity;
+    final isGoogleOnly = !isEmailPassword && hasGoogleIdentity;
+
+    if (!isEmailPassword && !isGoogleOnly) {
+      throw Exception('Unsupported account sign-in method for deletion.');
+    }
+
+    String? accessToken;
+    Map<String, dynamic> body = const {};
+
+    if (isEmailPassword) {
+      if (user.email == null || user.email!.isEmpty) {
+        throw Exception('No email on this account.');
+      }
+      if (password.isEmpty) {
+        throw Exception('Enter your password.');
+      }
+      accessToken = _client.auth.currentSession?.accessToken;
+      body = {'password': password};
+    } else {
+      await signInWithGoogle(selectAccount: true);
+      final reauthUser = _client.auth.currentUser;
+      if (reauthUser == null || reauthUser.id != originalUserId) {
+        await _client.auth.signOut(scope: SignOutScope.local);
+        throw Exception(
+          'Signed in to a different account. Deletion cancelled.',
+        );
+      }
+      accessToken = _client.auth.currentSession?.accessToken;
+    }
+
+    if (accessToken == null || accessToken.isEmpty) {
+      throw Exception('Could not verify your session. Please try again.');
+    }
+
+    late final FunctionResponse response;
     try {
-      await _client.rpc('delete_own_account');
-    } catch (_) {}
-    await _client.auth.signOut();
+      response = await _client.functions.invoke(
+        'delete-own-account',
+        method: HttpMethod.post,
+        headers: {'Authorization': 'Bearer $accessToken'},
+        body: body,
+      );
+    } on FunctionException catch (e) {
+      final details = e.details;
+      final serverMessage =
+          details is Map ? details['error']?.toString() : null;
+      throw Exception(
+        (serverMessage != null && serverMessage.trim().isNotEmpty)
+            ? serverMessage
+            : 'Could not delete account. Please try again.',
+      );
+    }
+    if (response.status < 200 || response.status >= 300) {
+      final data = response.data;
+      final serverMessage = data is Map ? data['error']?.toString() : null;
+      throw Exception(
+        (serverMessage != null && serverMessage.trim().isNotEmpty)
+            ? serverMessage
+            : 'Could not delete account. Please try again.',
+      );
+    }
+
+    await _client.auth.signOut(scope: SignOutScope.local);
   }
 }

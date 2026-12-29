@@ -100,14 +100,11 @@ class AuthNotifier extends AsyncNotifier<void> {
     });
   }
 
-  Future<void> deleteAccount({required String password}) async {
+  Future<void> deleteAccount({String password = ''}) async {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
-      try {
-        await PushNotificationService.instance.unregisterToken();
-      } catch (_) {}
-      ref.read(postReactionsProvider.notifier).clear();
       await ref.read(authRepositoryProvider).deleteAccount(password: password);
+      ref.read(postReactionsProvider.notifier).clear();
     });
   }
 }

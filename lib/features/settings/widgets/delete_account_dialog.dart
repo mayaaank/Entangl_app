@@ -33,23 +33,33 @@ class _DeleteAccountDialogState extends ConsumerState<DeleteAccountDialog> {
     super.dispose();
   }
 
+  bool get _needsPassword =>
+      ref.read(authRepositoryProvider).hasEmailPasswordIdentity;
+
+  bool get _isGoogleOnly {
+    final repo = ref.read(authRepositoryProvider);
+    return !repo.hasEmailPasswordIdentity && repo.hasGoogleIdentity;
+  }
+
   Future<void> _submit() async {
     if (_confirm.text.trim() != 'DELETE') {
       setState(() => _error = 'Type DELETE to confirm.');
       return;
     }
-    if (_password.text.isEmpty) {
+    final needsPassword = _needsPassword;
+    if (needsPassword && _password.text.isEmpty) {
       setState(() => _error = 'Enter your password.');
       return;
     }
     setState(() => _error = null);
     await ref
         .read(authNotifierProvider.notifier)
-        .deleteAccount(password: _password.text);
+        .deleteAccount(password: needsPassword ? _password.text : '');
     if (!mounted) return;
     final state = ref.read(authNotifierProvider);
     if (state is AsyncError) {
-      setState(() => _error = humaniseAuthError(state.error));
+      final msg = humaniseAuthError(state.error);
+      if (msg.isNotEmpty) setState(() => _error = msg);
       return;
     }
     Navigator.pop(context, true);
@@ -59,6 +69,8 @@ class _DeleteAccountDialogState extends ConsumerState<DeleteAccountDialog> {
   Widget build(BuildContext context) {
     final palette = context.palette;
     final busy = ref.watch(authNotifierProvider) is AsyncLoading;
+    final needsPassword = _needsPassword;
+    final isGoogleOnly = _isGoogleOnly;
 
     return AlertDialog(
       backgroundColor: palette.surfaceLowest,
@@ -68,7 +80,9 @@ class _DeleteAccountDialogState extends ConsumerState<DeleteAccountDialog> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'This removes your scraps and signs you out. Type DELETE and enter your password.',
+            isGoogleOnly
+                ? 'This permanently deletes your account, scraps, and uploaded media. Type DELETE and confirm with Google.'
+                : 'This permanently deletes your account, scraps, and uploaded media. Type DELETE and enter your password.',
             style: AppTextStyles.bodyMedium,
           ),
           const SizedBox(height: 16),
@@ -79,14 +93,16 @@ class _DeleteAccountDialogState extends ConsumerState<DeleteAccountDialog> {
               labelText: 'Type DELETE',
             ),
           ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _password,
-            obscureText: true,
-            decoration: const InputDecoration(
-              labelText: 'Password',
+          if (needsPassword) ...[
+            const SizedBox(height: 12),
+            TextField(
+              controller: _password,
+              obscureText: true,
+              decoration: const InputDecoration(
+                labelText: 'Password',
+              ),
             ),
-          ),
+          ],
           if (_error != null) ...[
             const SizedBox(height: 12),
             Text(
